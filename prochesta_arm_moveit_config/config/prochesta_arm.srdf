@@ -10,15 +10,13 @@
     <!--CHAINS: When a chain is specified, all the links along the chain (including endpoints) are included in the group. Additionally, all the joints that are parents to included links are also included. This means that joints along the chain and the parent joint of the base link are included in the group-->
     <!--SUBGROUPS: Groups can also be formed by referencing to already defined group names-->
     <group name="arm">
-        <joint name="ArmBase__BaseShaft"/>
-        <joint name="BaseShaft__Shoulder"/>
-        <joint name="Shoulder__Elbow"/>
-        <joint name="Elbow__Yaw"/>
-        <joint name="Yaw__Pitch"/>
-        <joint name="Pitch__Roll"/>
         <chain base_link="ArmBase" tip_link="Roll"/>
     </group>
     <group name="gripper">
+        <link name="Roll"/>
+        <link name="LeftClaw"/>
+        <link name="RightClaw"/>
+        <joint name="Pitch__Roll"/>
         <joint name="Joint_LeftClaw"/>
         <joint name="Joint_RightClaw"/>
     </group>
@@ -46,6 +44,16 @@
         <joint name="Pitch__Roll" value="0"/>
         <joint name="Shoulder__Elbow" value="0"/>
         <joint name="Yaw__Pitch" value="0"/>
+    </group_state>
+    <group_state name="open" group="gripper">
+        <joint name="Joint_LeftClaw" value="0.021"/>
+        <joint name="Joint_RightClaw" value="-0.021"/>
+        <joint name="Pitch__Roll" value="0"/>
+    </group_state>
+    <group_state name="close" group="gripper">
+        <joint name="Joint_LeftClaw" value="0"/>
+        <joint name="Joint_RightClaw" value="0"/>
+        <joint name="Pitch__Roll" value="0"/>
     </group_state>
     <!--END EFFECTOR: Purpose: Represent information about an end effector.-->
     <end_effector name="gripper" parent_link="Roll" group="gripper" parent_group="arm"/>
