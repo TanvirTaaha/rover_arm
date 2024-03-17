@@ -7,10 +7,10 @@ char receiving_data_buffer[MSG_LEN];
 int bytes_read;
 double cmd_positions[6];
 
-void send_data(double *positions) {
-  String s = String(positions[0]);
+void send_data(double *state_positions) {
+  String s = String(state_positions[0]);
   for (int i = 1; i < 6; i++) {
-    s += String("_") + positions[i];
+    s += String("_") + state_positions[i];
   }
   for (int i = 0, j = s.length(); i < MSG_LEN; i++) {
     if (i < j) {
@@ -32,6 +32,7 @@ void read_data() {
     for (int i = 0, j = 0, last_i = 0; i < bytes_read && j < 6; i++) {
       if (receiving_data_buffer[i] == '_' || receiving_data_buffer[i] == '\r' || receiving_data_buffer[i] == '\n') {
         sscanf(receiving_data_buffer + last_i, "%lf", &cmd_positions[j++]);
+        // Serial.print("receiving_data_buffer + last_i:");
         // Serial.print(receiving_data_buffer + last_i);
         // Serial.print("J:");
         // Serial.println(j);
@@ -45,17 +46,19 @@ void read_data() {
     // }
   }
 }
+int count;
 
 void setup() {
   Serial.setTimeout(100);
   Serial.begin(115200);
   pinMode(LED_BUILTIN, OUTPUT);
   serial_received = false;
+  count = 70;
 }
-
 void loop() {
   if (Serial.available() > 0) {
     read_data();
+    send_data(cmd_positions);
   }
   double positions[6];
   positions[0] = 90;
@@ -64,5 +67,8 @@ void loop() {
   positions[3] = 5;
   positions[4] = 360;
   positions[5] = 40.3333;
-  send_data(positions);
+  if (count-- > 0) {
+    send_data(positions);
+  }
+  delay(100);
 }

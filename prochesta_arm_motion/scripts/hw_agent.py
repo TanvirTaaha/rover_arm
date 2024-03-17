@@ -40,17 +40,15 @@ class SerialCom(object):
                 continue
 
     def send_data(self, data: str):
-        """Sends 32-bit floating-point numbers, ensuring encoding and flushing."""
         # rospy.loginfo(data_bytes.encode('utf-8'))
         self.ser.write(data.encode("utf-8"))
         self.ser.flush()  # Ensure all data is sent
 
     def _receive_data(self) -> str:
         self.ser.readline() # to clear up if any, from previous transfer
-        """Receives 32-bit floating-point numbers, handling byte alignment."""
         raw_bytes = self.ser.read(MSG_LEN)
         if len(raw_bytes) != MSG_LEN:
-            rospy.logerr(f"Got malformed data{raw_bytes}")
+            rospy.logerr(f"Got malformed data, raw_bytes:{raw_bytes}")
             self._receive_data()
         # rospy.loginfo(f"{Fore.CYAN}raw_bytes:{raw_bytes}{Style.RESET_ALL}")
         # deco = raw_bytes.decode("utf-8")
@@ -92,7 +90,7 @@ def service_server(request):
     try:
         float_data = [float(s) for s in data.split("_")]
     except Exception as e:
-        rospy.logerr(f"Got malformed data:{e}")
+        rospy.logerr(f"Got malformed data, error:{e}")
         rospy.loginfo(f"{Fore.CYAN}Requesting again...{Style.RESET_ALL}")
         return service_server(request=request)
     res.joint1 = float_data[0]
@@ -101,7 +99,6 @@ def service_server(request):
     res.joint4 = float_data[3]
     res.joint5 = float_data[4]
     res.joint6 = float_data[5]
-    rospy.loginfo("sending data")
     return res
 
 
