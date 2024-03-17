@@ -12,6 +12,7 @@
 #include <ros/ros.h>
 #include <angles/angles.h>
 #include <prochesta_arm_motion/SixJoints.h>
+#include <prochesta_arm_motion/JointSrv.h>
 
 class ProchestaHWInterface : public hardware_interface::RobotHW {
     public:
@@ -21,11 +22,11 @@ class ProchestaHWInterface : public hardware_interface::RobotHW {
         void update(const ros::TimerEvent& e);
         void read();
         void write(ros::Duration elapsed_time);
-        void callback(const prochesta_arm_motion::SixJoints::ConstPtr& msg);
+        ros::ServiceClient client;
         ros::Publisher pub;
         ros::Subscriber sub;
         prochesta_arm_motion::SixJoints joints_pub;
-        prochesta_arm_motion::SixJoints joints_read;
+        prochesta_arm_motion::JointSrv joints_read;
     protected:
         hardware_interface::JointStateInterface _joint_state_interface;
         hardware_interface::PositionJointInterface _position_joint_interface;

@@ -1,6 +1,6 @@
-float64 joint1
-float64 joint2
-float64 joint3
-float64 joint4
-float64 joint5
-float64 joint6
+float32 joint1
+float32 joint2
+float32 joint3
+float32 joint4
+float32 joint5
+float32 joint6

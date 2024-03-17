@@ -4,30 +4,18 @@ ProchestaHWInterface::ProchestaHWInterface(ros::NodeHandle &nh) : _nh(nh)
 {
     init();
     _controller_manager.reset(new controller_manager::ControllerManager(this, _nh));
-    _loop_hz = 20;
-    ros::Duration update_period = ros::Duration(1.0 / _loop_hz);
+    _loop_hz = 20; //Hz
+    ros::Duration update_period = ros::Duration(1.0 / _loop_hz); //seconds
 
     // Because the callback func is a member func 4th parameter 'this' has to be passed to subscribe constructor
-    sub = _nh.subscribe<prochesta_arm_motion::SixJoints>("/hw_agent_to_controller", 10, &ProchestaHWInterface::callback, this);
     pub = _nh.advertise<prochesta_arm_motion::SixJoints>("/controller_to_hw_agent", 10);
+    client = _nh.serviceClient<prochesta_arm_motion::JointSrv>("hw_agent_to_controller");
 
     _non_realtime_loop = _nh.createTimer(update_period, &ProchestaHWInterface::update, this);
 }
 
 ProchestaHWInterface::~ProchestaHWInterface()
 {
-}
-
-void ProchestaHWInterface::callback(const prochesta_arm_motion::SixJoints::ConstPtr &msg)
-{
-    // Save the joints position values
-    joints_read.joint1 = angles::from_degrees(msg->joint1);
-    joints_read.joint2 = angles::from_degrees(msg->joint2);
-    joints_read.joint3 = angles::from_degrees(msg->joint3);
-    joints_read.joint4 = angles::from_degrees(msg->joint4);
-    joints_read.joint5 = angles::from_degrees(msg->joint5);
-    joints_read.joint6 = angles::from_degrees(msg->joint6);
-    // ROS_INFO("%lf %lf %lf %lf %lf %lf", joints_read.joint1, joints_read.joint2, joints_read.joint3, joints_read.joint4, joints_read.joint5, joints_read.joint6);
 }
 
 void ProchestaHWInterface::init()
@@ -76,13 +64,35 @@ void ProchestaHWInterface::update(const ros::TimerEvent &e)
 
 void ProchestaHWInterface::read()
 {
-    // Just copy the joints received from subscriber callback
-    _joint_positions[0] = joints_read.joint1;
-    _joint_positions[1] = joints_read.joint2;
-    _joint_positions[2] = joints_read.joint3;
-    _joint_positions[3] = joints_read.joint4;
-    _joint_positions[4] = joints_read.joint5;
-    _joint_positions[5] = joints_read.joint6;
+    joints_read.request.req = 1.0;
+    if (client.call(joints_read))
+    {
+        _joint_positions[0] = joints_read.response.joint1;
+        _joint_positions[1] = joints_read.response.joint2;
+        _joint_positions[2] = joints_read.response.joint3;
+        _joint_positions[3] = joints_read.response.joint4;
+        _joint_positions[4] = joints_read.response.joint5;
+        _joint_positions[5] = joints_read.response.joint6;
+
+        std::string log = "Joint positions: ";
+        for (auto i : _joint_positions)
+        {
+            char s[10]; // not needed 10, just to make sure no error occurs(got core dumped before)
+            sprintf(s, " %.2f", i);
+            log += s;
+        }
+        ROS_INFO("%s", log.c_str());
+    }
+    else
+    {
+        _joint_positions[0] = 0;
+        _joint_positions[1] = 0;
+        _joint_positions[2] = 0;
+        _joint_positions[3] = 0;
+        _joint_positions[4] = 0;
+        _joint_positions[5] = 0;
+        ROS_ERROR("No response for joint position request.");
+    }
 }
 
 void ProchestaHWInterface::write(ros::Duration elapsed_time)
