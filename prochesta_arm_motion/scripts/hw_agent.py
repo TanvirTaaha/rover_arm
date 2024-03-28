@@ -4,6 +4,7 @@ import argparse
 from colorama import Fore, Style
 
 import rospy
+from std_msgs.msg import String
 from prochesta_arm_motion.msg import SixJoints
 from prochesta_arm_motion.srv import JointSrv, JointSrvResponse
 
@@ -11,6 +12,18 @@ from prochesta_arm_motion.srv import JointSrv, JointSrvResponse
 PORT = "/dev/ttyACM0"  # Replace with your actual port name
 BAUDRATE = 115200  # Adjust as needed
 MSG_LEN = 45 # assuming 000.00_000.00_000.00_000.00_000.00_000.00\r\n # Although '\r' is 1 character not 2
+
+GRIP_CLOSE = 1
+GRIP_OPEN = 2
+
+ROLL_CW = 700
+ROLL_CCW = 800
+
+PRESS_ON = 1
+PRESS_OFF = 2
+
+FLAG_ENCODER = 900
+FLAG_MAGNET = 800
 
 class SerialCom(object):
     def __init__(self) -> None:
@@ -40,6 +53,8 @@ class SerialCom(object):
                 continue
 
     def send_data(self, data: str):
+        if len(data) < MSG_LEN:
+            data += '_'*(MSG_LEN - len(data) - 1) + '\n'
         # rospy.loginfo(data_bytes.encode('utf-8'))
         self.ser.write(data.encode("utf-8"))
         self.ser.flush()  # Ensure all data is sent
@@ -64,7 +79,7 @@ class SerialCom(object):
 
 
 serCom = SerialCom()
-
+arm_notif_pub = None
 
 def cb_from_controller(msg: SixJoints):
     print("in subscription callback:")
@@ -76,7 +91,7 @@ def cb_from_controller(msg: SixJoints):
     data += "_" + f"{msg.joint5:.2f}"
     data += "_" + f"{msg.joint6:.2f}"
     rospy.loginfo(f"Got msg:{data}")
-    serCom.send_data(data)
+    serCom.send_data(f"a{data}")  # Leading a for differenciating between position cmds and gripper/press cmds
 
 
 def service_server(request):
@@ -93,23 +108,31 @@ def service_server(request):
         rospy.logerr(f"Got malformed data, error:{e}")
         rospy.loginfo(f"{Fore.CYAN}Requesting again...{Style.RESET_ALL}")
         return service_server(request=request)
-    res.joint1 = float_data[0]
-    res.joint2 = float_data[1]
-    res.joint3 = float_data[2]
-    res.joint4 = float_data[3]
-    res.joint5 = float_data[4]
-    res.joint6 = float_data[5]
+    for i, dt in enumerate(float_data):
+        if (dt == FLAG_ENCODER or dt == FLAG_MAGNET):
+            arm_notif_pub.publish(f"{i}:{dt}")
+            continue
+        setattr(res, f"joint{i+1}", dt) # e.g. res.joint1 = float_data[0]
     return res
+
+
+def cb_arm_cmd(msg: String):
+    rospy.loginfo(f"Got gripper or roll command:{msg.data}")
+    serCom.send_data(msg.data)
+        
 
 
 def main(args):
     try:
+        global PORT
+        global arm_notif_pub
         PORT = args.port
         rospy.init_node('hw_agent')
         serCom.setup_serial()
         rospy.Subscriber('controller_to_hw_agent', SixJoints, cb_from_controller, queue_size=10)
         rospy.Service('hw_agent_to_controller', JointSrv, service_server)
-
+        rospy.Subscriber('arm_cmd_to_hw_agent', String, cb_arm_cmd, queue_size=10)
+        arm_notif_pub = rospy.Publisher('arm_status_notify', String, queue_size=10)
         rospy.spin()
     except serial.SerialException as e:
         rospy.logerr(f"Error receiving data: {e}")

@@ -1,0 +1,183 @@
+#include "arm_pico.h"
+int last_state_pitch = 135;
+int last_state_yaw = 135;
+
+SoftI2C_mod softWire = SoftI2C_mod(PIN_SDA_SOFT, PIN_SCL_SOFT);  // sda, scl
+
+
+bool roll_prev_manual = true;
+
+
+void setup() {  // Core0: For communication(i2c & serial)
+  pinMode(LED_BUILTIN, OUTPUT);
+
+  Serial.setTimeout(100);
+  Serial.begin(115200);
+
+  softWire.begin();
+  // pinMode(26, INPUT_PULLUP);
+  // pinMode(27, INPUT_PULLUP);
+  Wire.setClock(1000000);  // fast mode 1MHz
+  Wire.setSDA(16);
+  Wire.setSCL(17);
+  Wire.begin();
+  Wire1.setClock(1000000);  // fast mode 1MHz
+  Wire1.setSDA(18);
+  Wire1.setSCL(19);
+  Wire1.begin();
+
+  set_pin_modes();  
+
+  while (!Serial)
+    ;  // Pico takes some time after powering on to get the serial connection
+}
+
+void loop() {  // Serial r/w, i2cSoft, i2c1, i2c0
+  if (Serial.available() > 0) {
+    read_data_from_serial();
+  }
+
+  if (check_I2C_soft()) {  // base
+    basePID.SetMode(MANUAL);
+    positions_from_sensor[0] = FLAG_ENCODER;
+  } else if (check_Magnet_soft()) {
+    basePID.SetMode(MANUAL);
+    positions_from_sensor[0] = FLAG_MAGNET;
+  } else {
+    basePID.SetMode(AUTOMATIC);
+    positions_from_sensor[0] = get_angle_in(get_raw_angle_soft(), ANGLE_DEG);
+  }
+
+  if (check_I2C_0()) {  // shoulder
+    shoulderPID.SetMode(MANUAL);
+    positions_from_sensor[1] = FLAG_ENCODER;
+  } else if (check_Magnet_0()) {
+    shoulderPID.SetMode(MANUAL);
+    positions_from_sensor[1] = FLAG_MAGNET;
+  } else {
+    shoulderPID.SetMode(AUTOMATIC);
+    positions_from_sensor[1] = get_angle_in(get_raw_angle_0(), ANGLE_DEG);
+  }
+
+  if (check_I2C_1()) {  // elbow
+    elbowPID.SetMode(MANUAL);
+    positions_from_sensor[2] = FLAG_ENCODER;
+  } else if (check_Magnet_1()) {
+    elbowPID.SetMode(MANUAL);
+    positions_from_sensor[2] = FLAG_MAGNET;
+  } else {
+    elbowPID.SetMode(AUTOMATIC);
+    positions_from_sensor[2] = get_angle_in(get_raw_angle_1(), ANGLE_DEG);
+  }
+
+  send_data_to_serial(positions_from_sensor);
+  delay(1);
+}
+
+void setup1() {    //Core1: For actuating
+  encoder_init();  // so the interrupts are handled by Core1
+  analogWriteFreq(10'000);
+  analogWriteResolution(8);
+
+  basePID.SetMode(AUTOMATIC);
+  basePID.SetOutputLimits(-255, 255);
+  basePID.SetSampleTime(SAMPLE_TIME);
+
+  shoulderPID.SetMode(AUTOMATIC);
+  shoulderPID.SetOutputLimits(-255, 255);
+  shoulderPID.SetSampleTime(SAMPLE_TIME);
+
+  elbowPID.SetMode(AUTOMATIC);
+  elbowPID.SetOutputLimits(-255, 255);
+  elbowPID.SetSampleTime(SAMPLE_TIME);
+
+  rollPID.SetMode(AUTOMATIC);
+  rollPID.SetOutputLimits(-255, 255);
+  rollPID.SetSampleTime(SAMPLE_TIME);
+}
+
+void loop1() {
+  positions_from_sensor[5] = roll_steps_to_deg(encoder_steps);
+  if (ros_cmd_positions[5] == ROLL_CW) {  // manual roll for screw
+    roll_prev_manual = true;
+    rollPID.SetMode(MANUAL);
+    move_roll(250);
+  } else if (ros_cmd_positions[5] == ROLL_CCW) {  // manual roll for screw
+    roll_prev_manual = true;
+    rollPID.SetMode(MANUAL);
+    move_roll(-250);
+  } else if (roll_prev_manual) {
+    roll_prev_manual = false;
+    move_roll(0);  // stop
+    rollPID.SetMode(AUTOMATIC);
+  }
+
+  move_gripper(ros_cmd_positions[6]);
+  move_press(ros_cmd_positions[7]);
+
+  if (basePID.GetMode() == AUTOMATIC) {
+    basePID.Compute();
+    move_base(base_pid_out);
+  }
+  if (shoulderPID.GetMode() == AUTOMATIC) {
+    shoulderPID.Compute();
+    move_shoulder(shoulder_pid_out);
+  }
+  if (elbowPID.GetMode() == AUTOMATIC) {
+    elbowPID.Compute();
+    move_elbow(elbow_pid_out);
+  }
+  if (rollPID.GetMode() == AUTOMATIC) {
+    rollPID.Compute();
+    move_roll(roll_pid_out);
+  }
+
+  delayMicroseconds(99'999);
+}
+
+void set_pin_modes() {
+  pinMode(base_pin_a, OUTPUT);
+  pinMode(base_pin_b, OUTPUT);
+  pinMode(shoulder_pin_a, OUTPUT);
+  pinMode(shoulder_pin_b, OUTPUT);
+  pinMode(elbow_pin_a, OUTPUT);
+  pinMode(elbow_pin_b, OUTPUT);
+  pinMode(roll_pin_a, OUTPUT);
+  pinMode(roll_pin_b, OUTPUT);
+  pinMode(gripper_pin_a, OUTPUT);
+  pinMode(gripper_pin_b, OUTPUT);
+  pinMode(press_pin_a, OUTPUT);
+  pinMode(press_pin_b, OUTPUT);
+  pinMode(pitch_pin, OUTPUT);
+  pinMode(yaw_pin, OUTPUT);
+
+  pinMode(PIN_SDA_SOFT, INPUT);
+  pinMode(PIN_SCL_SOFT, INPUT);
+  pinMode(PIN_DIR_SOFT, OUTPUT);
+  pinMode(PIN_SDA_0, INPUT);
+  pinMode(PIN_SCL_0, INPUT);
+  pinMode(PIN_DIR_0, OUTPUT);
+  pinMode(PIN_SDA_1, INPUT);
+  pinMode(PIN_SCL_1, INPUT);
+  pinMode(PIN_DIR_1, OUTPUT);
+  pinMode(ROTA, INPUT_PULLUP);
+  pinMode(ROTB, INPUT_PULLUP);
+}
+
+double get_angle_in(uint16_t rawAngle, uint8_t angle_unit) {
+  if (angle_unit == ANGLE_DEG) {
+    return rawAngle * (360.0 / 4096.0);  // total 4096 steps in one rev
+  } else if (angle_unit == ANGLE_RAD) {
+    return rawAngle * (TWO_PI / 4096.0);  // total 4096 steps in one rev
+  } else {
+    return rawAngle;
+  }
+}
+
+double roll_deg_to_steps(double deg) {
+  return 1.9444444 * deg;  // 700/360
+}
+
+double roll_steps_to_deg(double steps) {
+  return 0.5142857 * steps;  // 360/700
+}

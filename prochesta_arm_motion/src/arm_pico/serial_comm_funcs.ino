@@ -1,0 +1,58 @@
+#include "arm_pico.h"
+
+// bool serial_received;
+
+char sending_data_buffer[MSG_LEN];
+char receiving_data_buffer[MSG_LEN];
+int bytes_read;
+double ros_cmd_positions[8];      // [base, shoulder, elbow. yaw, pitch. roll, gripper, press]
+double positions_from_sensor[6];  // [base, shoulder, elbow. yaw, pitch, roll]
+
+
+void send_data_to_serial(double *state_positions) {
+  String s = String(state_positions[0]);
+  for (int i = 1; i < 6; i++) {
+    s += String("_") + state_positions[i];
+  }
+  for (int i = 0, j = s.length(); i < (MSG_LEN - 1); i++) {  // MSG_LEN - 1 because there is a trailing newline char
+    if (i < j) {                                             // copy the entire string s
+      sending_data_buffer[i] = s.c_str()[i];
+    } else {  // fillup the rest with '_'
+      sending_data_buffer[i] = '_';
+    }
+  }
+  Serial.flush();
+  Serial.printf("%s\n", sending_data_buffer);
+}
+
+void read_data_from_serial() {
+  bytes_read = Serial.readBytes(receiving_data_buffer, MSG_LEN);
+  // Serial.print("receiving_data:");
+  // Serial.println(receiving_data_buffer);
+  if (bytes_read > 0) {
+    if (receiving_data_buffer[0] == 'a') {
+      for (int i = 1, j = 0, last_i = 0; i < bytes_read && j < 6; i++) {
+        if (receiving_data_buffer[i] == '_' || receiving_data_buffer[i] == '\r' || receiving_data_buffer[i] == '\n') {
+          sscanf(receiving_data_buffer + last_i, "%lf", &ros_cmd_positions[j++]);
+          // Serial.print("receiving_data_buffer + last_i:");
+          // Serial.print(receiving_data_buffer + last_i);
+          // Serial.print("J:");
+          // Serial.println(j);
+          last_i = i + 1;
+        }
+      }
+    } else if (receiving_data_buffer[0] == 'r') {
+      sscanf(receiving_data_buffer + 1, "%lf", &ros_cmd_positions[5]);
+    } else if (receiving_data_buffer[0] == 'g') {
+      sscanf(receiving_data_buffer + 1, "%lf", &ros_cmd_positions[6]);
+    } else if (receiving_data_buffer[0] == 'p') {
+      sscanf(receiving_data_buffer + 1, "%lf", &ros_cmd_positions[7]);
+    }
+
+    // for (int i = 0; i < 6; i++) {
+    //   Serial.print(i);
+    //   Serial.print(":");
+    //   Serial.println(cmd_positions[i]);
+    // }
+  }
+}
