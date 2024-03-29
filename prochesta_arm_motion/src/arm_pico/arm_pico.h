@@ -114,8 +114,8 @@ extern double roll_K_D;          // p:1.50, i:0.50, d:0.05 on zero load
 extern PID rollPID;
 extern bool roll_prev_manual;
 
-extern Servo yawServo;
-extern Servo pitchServo;
+extern Servo servoYaw;
+extern Servo servoPitch;
 
 // necessary functions
 void set_pin_modes();

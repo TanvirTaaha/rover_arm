@@ -70,6 +70,9 @@ void loop() {  // Serial r/w, i2cSoft, i2c1, i2c0
     positions_from_sensor[2] = get_angle_in(get_raw_angle_1(), ANGLE_DEG);
   }
 
+  positions_from_sensor[3] = map(servoYaw.readMicroseconds(), 500, 2500, 0, 270);
+  positions_from_sensor[4] = map(servoPitch.readMicroseconds(), 500, 2500, 0, 270);
+
   send_data_to_serial(positions_from_sensor);
   delay(1);
 }
@@ -94,6 +97,9 @@ void setup1() {    //Core1: For actuating
   rollPID.SetMode(AUTOMATIC);
   rollPID.SetOutputLimits(-255, 255);
   rollPID.SetSampleTime(SAMPLE_TIME);
+
+  servoYaw.attach(yaw_pin);
+  servoPitch.attach(pitch_pin);
 }
 
 void loop1() {
@@ -115,6 +121,9 @@ void loop1() {
   move_gripper(ros_cmd_positions[6]);
   move_press(ros_cmd_positions[7]);
 
+  servoYaw.writeMicroseconds(map(ros_cmd_positions[3], 0, 270, 500, 2500));
+  servoPitch.writeMicroseconds(map(ros_cmd_positions[4], 0, 270, 500, 2500));
+
   if (basePID.GetMode() == AUTOMATIC) {
     basePID.Compute();
     move_base(base_pid_out);
@@ -132,7 +141,7 @@ void loop1() {
     move_roll(roll_pid_out);
   }
 
-  delayMicroseconds(99'999);
+  delay(99); // a bit less than the sampletime of pid so the pid maybe at correct time
 }
 
 void set_pin_modes() {
