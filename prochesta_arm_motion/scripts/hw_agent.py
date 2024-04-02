@@ -1,6 +1,4 @@
 import serial
-import time
-import argparse
 from colorama import Fore, Style
 
 import rospy
@@ -63,7 +61,7 @@ class SerialCom(object):
         self.ser.readline() # to clear up if any, from previous transfer
         raw_bytes = self.ser.read(MSG_LEN)
         if len(raw_bytes) != MSG_LEN:
-            rospy.logerr(f"Got malformed data, raw_bytes:{raw_bytes}")
+            rospy.logwarn(f"Got malformed data, raw_bytes:{raw_bytes}")
             self._receive_data()
         # rospy.loginfo(f"{Fore.CYAN}raw_bytes:{raw_bytes}{Style.RESET_ALL}")
         # deco = raw_bytes.decode("utf-8")
@@ -82,66 +80,72 @@ serCom = SerialCom()
 arm_notif_pub = None
 
 def cb_from_controller(msg: SixJoints):
-    print("in subscription callback:")
-    print(msg)
+    # rospy.loginfo("in subscription callback:")
+    # rospy.loginfo(msg)
     data = f"{msg.joint1:.2f}"
     data += "_" + f"{msg.joint2:.2f}"
     data += "_" + f"{msg.joint3:.2f}"
     data += "_" + f"{msg.joint4:.2f}"
     data += "_" + f"{msg.joint5:.2f}"
     data += "_" + f"{msg.joint6:.2f}"
-    rospy.loginfo(f"Got msg:{data}")
+    # rospy.loginfo(f"Got msg..Sending serial:{data}")
     serCom.send_data(f"a{data}")  # Leading a for differenciating between position cmds and gripper/press cmds
 
 
 def service_server(request):
     if request.req != 1.0:
         rospy.logerr("Who dafuq sent this request!!??")
-    rospy.loginfo("got request...........")
+    # rospy.loginfo("got request...........")
     res = JointSrvResponse()
     data = serCom.receive_data()
-    rospy.loginfo(f"{Fore.CYAN}in_service_server:data:{data}{Style.RESET_ALL}")
+    # rospy.loginfo(f"{Fore.CYAN}in_service_server:data from serial:{data}{Style.RESET_ALL}")
+    data = data.rstrip('\n')
+    data = data.rstrip('\r')
     data = data.rstrip('_')
+    # rospy.loginfo(f"{Fore.GREEN}data after rstrip:{data}{Style.RESET_ALL}")
     try:
         float_data = [float(s) for s in data.split("_")]
     except Exception as e:
-        rospy.logerr(f"Got malformed data, error:{e}")
+        rospy.logwarn(f"Got malformed data, error:{e}")
         rospy.loginfo(f"{Fore.CYAN}Requesting again...{Style.RESET_ALL}")
         return service_server(request=request)
     for i, dt in enumerate(float_data):
         if (dt == FLAG_ENCODER or dt == FLAG_MAGNET):
             arm_notif_pub.publish(f"{i}:{dt}")
-            continue
+            dt = 0 # for controller
         setattr(res, f"joint{i+1}", dt) # e.g. res.joint1 = float_data[0]
+    # rospy.loginfo(f"float_data:{float_data}")
     return res
 
 
 def cb_arm_cmd(msg: String):
-    rospy.loginfo(f"Got gripper or roll command:{msg.data}")
+    # rospy.loginfo(f"Got gripper or roll command:{msg.data}")
     serCom.send_data(msg.data)
         
 
 
-def main(args):
+def main():
     try:
         global PORT
         global arm_notif_pub
-        PORT = args.port
+
         rospy.init_node('hw_agent')
+        
+        PORT = rospy.get_param(param_name="port", default=PORT)
         serCom.setup_serial()
+        
         rospy.Subscriber('controller_to_hw_agent', SixJoints, cb_from_controller, queue_size=10)
         rospy.Service('hw_agent_to_controller', JointSrv, service_server)
         rospy.Subscriber('arm_cmd_to_hw_agent', String, cb_arm_cmd, queue_size=10)
         arm_notif_pub = rospy.Publisher('arm_status_notify', String, queue_size=10)
+        
         rospy.spin()
     except serial.SerialException as e:
         rospy.logerr(f"Error receiving data: {e}")
 
 if __name__ == "__main__":
     try:
-        parser = argparse.ArgumentParser(description="Node for serial communication with rpi pico")
-        parser.add_argument('-p', '--port', required=True, help="port where the rpi pico is connected")
-        main(parser.parse_args())
+        main()
     except rospy.ROSInterruptException:
         pass
     except KeyboardInterrupt:

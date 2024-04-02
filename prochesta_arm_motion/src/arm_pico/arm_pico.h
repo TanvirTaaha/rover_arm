@@ -1,3 +1,4 @@
+#include "pico/types.h"
 #ifndef _ARM_PICO_H_
 #define _ARM_PICO_H_
 #include <Arduino.h> //Arduino IDE intellisence don't work without including it
@@ -77,7 +78,8 @@ extern char receiving_data_buffer[MSG_LEN];
 extern int bytes_read;
 extern double ros_cmd_positions[8];         // [base, shoulder, elbow. yaw, pitch. roll, gripper, press]
 extern double positions_from_sensor[6];     // [base, shoulder, elbow. yaw, pitch. roll]
-
+extern double prev_enc_angles[3];
+extern double new_angle;
 
 uint8_t encoder_state;
 double encoder_steps;
@@ -114,8 +116,8 @@ extern double roll_K_D;          // p:1.50, i:0.50, d:0.05 on zero load
 extern PID rollPID;
 extern bool roll_prev_manual;
 
-extern Servo servoYaw;
-extern Servo servoPitch;
+Servo servoYaw;
+Servo servoPitch;
 
 // necessary functions
 void set_pin_modes();
@@ -157,5 +159,7 @@ void read_data_from_serial();
 double roll_deg_to_steps(double deg);
 double roll_steps_to_deg(double steps);
 
+void init_angles();
+double continuous_rotation_angle(int old_reading, int new_reading);
 #endif
 #pragma once

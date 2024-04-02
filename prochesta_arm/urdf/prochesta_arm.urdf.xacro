@@ -134,7 +134,7 @@
         <parent link="ArmBase" />
         <child link="BaseShaft" />
         <axis xyz="0 1 0" />
-        <limit effort="1000" lower="-2.0944" upper="2.0944" velocity="50" />
+        <limit effort="1000" lower="-3.1416" upper="3.1416" velocity="50" />
         <dynamics damping="10.0" friction="10.0"/>
     </joint>
     <link name="Shoulder">
@@ -322,7 +322,7 @@
             </geometry>
         </collision>
     </link>
-    <joint name="Joint_LeftClaw" type="prismatic">
+    <joint name="Joint_LeftClaw" type="fixed">
         <origin rpy="0 0 0" xyz="-0.0088606 -0.28846 0.43314" />
         <parent link="Roll" />
         <child link="LeftClaw" />
@@ -330,7 +330,7 @@
         <limit effort="1000" lower="0" upper="0.021" velocity="50" />
         <dynamics damping="10.0" friction="10.0"/>
     </joint>
-    <joint name="Joint_RightClaw" type="prismatic">
+    <joint name="Joint_RightClaw" type="fixed">
         <origin rpy="0.86688 -0.30065 3.0016" xyz="0.099182 0.50791 0.05503" />
         <parent link="Roll" />
         <child link="RightClaw" />
@@ -400,7 +400,7 @@
             <mechanicalReduction>1</mechanicalReduction>
         </actuator>
     </transmission>
-    <transmission name="trans_Joint_LeftClaw">
+    <!-- <transmission name="trans_Joint_LeftClaw">
         <type>transmission_interface/SimpleTransmission</type>
         <joint name="Joint_LeftClaw">
             <hardwareInterface>hardware_interface/PositionJointInterface</hardwareInterface>
@@ -419,7 +419,7 @@
             <hardwareInterface>hardware_interface/PositionJointInterface</hardwareInterface>
             <mechanicalReduction>1</mechanicalReduction>
         </actuator>
-    </transmission>
+    </transmission> -->
     <gazebo>
         <plugin filename="libgazebo_ros_control.so" name="gazebo_ros_control">
             <robotNamespace>/</robotNamespace>

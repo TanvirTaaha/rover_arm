@@ -22,6 +22,7 @@ void send_data_to_serial(double *state_positions) {
     }
   }
   Serial.flush();
+  // Serial.print(sending_data_buffer);
   Serial.printf("%s\n", sending_data_buffer);
 }
 

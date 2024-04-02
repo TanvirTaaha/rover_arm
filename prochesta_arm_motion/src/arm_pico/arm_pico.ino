@@ -6,7 +6,8 @@ SoftI2C_mod softWire = SoftI2C_mod(PIN_SDA_SOFT, PIN_SCL_SOFT);  // sda, scl
 
 
 bool roll_prev_manual = true;
-
+double prev_enc_angles[3];
+double new_angle;
 
 void setup() {  // Core0: For communication(i2c & serial)
   pinMode(LED_BUILTIN, OUTPUT);
@@ -26,8 +27,8 @@ void setup() {  // Core0: For communication(i2c & serial)
   Wire1.setSCL(19);
   Wire1.begin();
 
-  set_pin_modes();  
-
+  set_pin_modes();
+  init_angles();
   while (!Serial)
     ;  // Pico takes some time after powering on to get the serial connection
 }
@@ -38,36 +39,48 @@ void loop() {  // Serial r/w, i2cSoft, i2c1, i2c0
   }
 
   if (check_I2C_soft()) {  // base
+    prev_enc_angles[0] = 0;
     basePID.SetMode(MANUAL);
     positions_from_sensor[0] = FLAG_ENCODER;
   } else if (check_Magnet_soft()) {
+    prev_enc_angles[0] = 0;
     basePID.SetMode(MANUAL);
     positions_from_sensor[0] = FLAG_MAGNET;
   } else {
     basePID.SetMode(AUTOMATIC);
-    positions_from_sensor[0] = get_angle_in(get_raw_angle_soft(), ANGLE_DEG);
+    new_angle = get_angle_in(get_raw_angle_soft(), ANGLE_DEG);
+    positions_from_sensor[0] = continuous_rotation_angle(prev_enc_angles[0], new_angle);
+    prev_enc_angles[0] = new_angle;
   }
 
   if (check_I2C_0()) {  // shoulder
+    prev_enc_angles[1] = 0;
     shoulderPID.SetMode(MANUAL);
     positions_from_sensor[1] = FLAG_ENCODER;
   } else if (check_Magnet_0()) {
+    prev_enc_angles[1] = 0;
     shoulderPID.SetMode(MANUAL);
     positions_from_sensor[1] = FLAG_MAGNET;
   } else {
     shoulderPID.SetMode(AUTOMATIC);
-    positions_from_sensor[1] = get_angle_in(get_raw_angle_0(), ANGLE_DEG);
+    new_angle = get_angle_in(get_raw_angle_0(), ANGLE_DEG);
+    positions_from_sensor[1] = continuous_rotation_angle(prev_enc_angles[1], new_angle);
+    prev_enc_angles[1] = new_angle;
   }
 
   if (check_I2C_1()) {  // elbow
+    prev_enc_angles[1] = 0;
     elbowPID.SetMode(MANUAL);
     positions_from_sensor[2] = FLAG_ENCODER;
   } else if (check_Magnet_1()) {
+    prev_enc_angles[1] = 0;
     elbowPID.SetMode(MANUAL);
     positions_from_sensor[2] = FLAG_MAGNET;
   } else {
     elbowPID.SetMode(AUTOMATIC);
-    positions_from_sensor[2] = get_angle_in(get_raw_angle_1(), ANGLE_DEG);
+    new_angle = get_angle_in(get_raw_angle_1(), ANGLE_DEG);
+    positions_from_sensor[2] = continuous_rotation_angle(prev_enc_angles[2], new_angle);
+    prev_enc_angles[2] = new_angle;
   }
 
   positions_from_sensor[3] = map(servoYaw.readMicroseconds(), 500, 2500, 0, 270);
@@ -141,7 +154,7 @@ void loop1() {
     move_roll(roll_pid_out);
   }
 
-  delay(99); // a bit less than the sampletime of pid so the pid maybe at correct time
+  delay(99);  // a bit less than the sampletime of pid so the pid maybe at correct time
 }
 
 void set_pin_modes() {
@@ -173,6 +186,12 @@ void set_pin_modes() {
   pinMode(ROTB, INPUT_PULLUP);
 }
 
+void init_angles() {
+  prev_enc_angles[0] = 0.0;
+  prev_enc_angles[1] = 0.0;
+  prev_enc_angles[2] = 0.0;
+}
+
 double get_angle_in(uint16_t rawAngle, uint8_t angle_unit) {
   if (angle_unit == ANGLE_DEG) {
     return rawAngle * (360.0 / 4096.0);  // total 4096 steps in one rev
@@ -189,4 +208,12 @@ double roll_deg_to_steps(double deg) {
 
 double roll_steps_to_deg(double steps) {
   return 0.5142857 * steps;  // 360/700
+}
+
+// For some reason this works, idk how !!!
+// https://stackoverflow.com/a/50860805/8928251
+double continuous_rotation_angle(int old_reading, int new_reading) {
+  /* angle readings are in [0..360] range */
+  /* compute the difference modulo 360 and shift it in range [-180..179] */
+  return (360 + 180 + new_reading - old_reading) % 360 - 180;
 }

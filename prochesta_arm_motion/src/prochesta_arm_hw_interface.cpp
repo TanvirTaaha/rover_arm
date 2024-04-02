@@ -7,7 +7,7 @@ ProchestaHWInterface::ProchestaHWInterface(ros::NodeHandle &nh) : _nh(nh)
     _loop_hz = 20; //Hz
     ros::Duration update_period = ros::Duration(1.0 / _loop_hz); //seconds
 
-    // Because the callback func is a member func 4th parameter 'this' has to be passed to subscribe constructor
+    
     pub = _nh.advertise<prochesta_arm_motion::SixJoints>("/controller_to_hw_agent", 10);
     client = _nh.serviceClient<prochesta_arm_motion::JointSrv>("hw_agent_to_controller");
 
@@ -67,12 +67,12 @@ void ProchestaHWInterface::read()
     joints_read.request.req = 1.0;
     if (client.call(joints_read))
     {
-        _joint_positions[0] = joints_read.response.joint1;
-        _joint_positions[1] = joints_read.response.joint2;
-        _joint_positions[2] = joints_read.response.joint3;
-        _joint_positions[3] = joints_read.response.joint4;
-        _joint_positions[4] = joints_read.response.joint5;
-        _joint_positions[5] = joints_read.response.joint6;
+        _joint_positions[0] = angles::from_degrees(joints_read.response.joint1);
+        _joint_positions[1] = angles::from_degrees(joints_read.response.joint2);
+        _joint_positions[2] = angles::from_degrees(joints_read.response.joint3);
+        _joint_positions[3] = angles::from_degrees(joints_read.response.joint4);
+        _joint_positions[4] = angles::from_degrees(joints_read.response.joint5);
+        _joint_positions[5] = angles::from_degrees(joints_read.response.joint6);
 
         std::string log = "Joint positions: ";
         for (auto i : _joint_positions)
@@ -81,7 +81,7 @@ void ProchestaHWInterface::read()
             sprintf(s, " %.2f", i);
             log += s;
         }
-        ROS_INFO("%s", log.c_str());
+        // ROS_INFO("%s", log.c_str());
     }
     else
     {
