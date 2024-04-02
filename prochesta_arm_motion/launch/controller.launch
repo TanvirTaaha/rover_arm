@@ -26,7 +26,7 @@
     </node>
 
     <!-- Launch hardware interface -->
-    <node pkg="prochesta_arm_motion" type="prochesta_arm_hw_interface" name="prochesta_arm_hw_interface" output="screen" respawn="false" respawn_delay="0" />
+    <node pkg="prochesta_arm_motion" type="prochesta_arm_hw_interface" name="prochesta_arm_hw_interface" output="screen" respawn="false" respawn_delay="0"  launch-prefix="bash -c 'sleep 0.5; $0 $@' "/>
 
     <!-- <node name="joint_state_publisher" pkg="joint_state_publisher" type="joint_state_publisher"/> -->
     <!-- Robot state publisher for publishing robot-joint states from controller to rviz -->
