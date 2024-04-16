@@ -19,12 +19,12 @@ void setup() {  // Core0: For communication(i2c & serial)
   // pinMode(26, INPUT_PULLUP);
   // pinMode(27, INPUT_PULLUP);
   Wire.setClock(1000000);  // fast mode 1MHz
-  Wire.setSDA(16);
-  Wire.setSCL(17);
+  Wire.setSDA(PIN_SDA_0);
+  Wire.setSCL(PIN_SCL_0);
   Wire.begin();
   Wire1.setClock(1000000);  // fast mode 1MHz
-  Wire1.setSDA(18);
-  Wire1.setSCL(19);
+  Wire1.setSDA(PIN_SDA_1);
+  Wire1.setSCL(PIN_SCL_1);
   Wire1.begin();
 
   set_pin_modes();
@@ -41,15 +41,22 @@ void loop() {  // Serial r/w, i2cSoft, i2c1, i2c0
   if (check_I2C_soft()) {  // base
     prev_enc_angles[0] = 0;
     basePID.SetMode(MANUAL);
-    positions_from_sensor[0] = FLAG_ENCODER;
+    positions_from_sensor[0] = FLAG_ENCODER;  // 900
   } else if (check_Magnet_soft()) {
     prev_enc_angles[0] = 0;
     basePID.SetMode(MANUAL);
-    positions_from_sensor[0] = FLAG_MAGNET;
+    positions_from_sensor[0] = FLAG_MAGNET + check_Magnet_soft();  // 800
   } else {
     basePID.SetMode(AUTOMATIC);
     new_angle = get_angle_in(get_raw_angle_soft(), ANGLE_DEG);
-    positions_from_sensor[0] = continuous_rotation_angle(prev_enc_angles[0], new_angle);
+    if (positions_from_sensor[0] == FLAG_ENCODER || positions_from_sensor[0] == FLAG_MAGNET + mag_MH || positions_from_sensor[0] == FLAG_MAGNET + mag_ML) {
+      positions_from_sensor[0] = new_angle;
+    }
+    // new_angle = filter_angle(new_angle, prev_enc_angles[0]);
+    // positions_from_sensor[0] += continuous_rotation_angle(prev_enc_angles[0], new_angle);
+    // positions_from_sensor[0] = getMovingAverage(positions_from_sensor[0]);
+    // positions_from_sensor[0] = filter_angle(new_angle, positions_from_sensor[0]);
+    positions_from_sensor[0] = new_angle;
     prev_enc_angles[0] = new_angle;
   }
 
@@ -60,34 +67,52 @@ void loop() {  // Serial r/w, i2cSoft, i2c1, i2c0
   } else if (check_Magnet_0()) {
     prev_enc_angles[1] = 0;
     shoulderPID.SetMode(MANUAL);
-    positions_from_sensor[1] = FLAG_MAGNET;
+    positions_from_sensor[1] = FLAG_MAGNET + check_Magnet_0();
   } else {
     shoulderPID.SetMode(AUTOMATIC);
     new_angle = get_angle_in(get_raw_angle_0(), ANGLE_DEG);
-    positions_from_sensor[1] = continuous_rotation_angle(prev_enc_angles[1], new_angle);
+    if (positions_from_sensor[1] == FLAG_ENCODER || positions_from_sensor[1] == FLAG_MAGNET + mag_MH || positions_from_sensor[1] == FLAG_MAGNET + mag_ML) {
+      positions_from_sensor[1] = new_angle;
+    }
+    // new_angle = filter_angle(new_angle, prev_enc_angles[1]);
+    // positions_from_sensor[1] += continuous_rotation_angle(prev_enc_angles[1], new_angle);
+    // positions_from_sensor[1] = getMovingAverage(positions_from_sensor[1]);
+    positions_from_sensor[1] = new_angle;
+    // positions_from_sensor[1] = filter_angle(new_angle, positions_from_sensor[1]);
     prev_enc_angles[1] = new_angle;
   }
 
   if (check_I2C_1()) {  // elbow
-    prev_enc_angles[1] = 0;
+    prev_enc_angles[2] = 0;
     elbowPID.SetMode(MANUAL);
     positions_from_sensor[2] = FLAG_ENCODER;
   } else if (check_Magnet_1()) {
-    prev_enc_angles[1] = 0;
+    prev_enc_angles[2] = 0;
     elbowPID.SetMode(MANUAL);
-    positions_from_sensor[2] = FLAG_MAGNET;
+    positions_from_sensor[2] = FLAG_MAGNET + check_Magnet_1();
   } else {
     elbowPID.SetMode(AUTOMATIC);
     new_angle = get_angle_in(get_raw_angle_1(), ANGLE_DEG);
-    positions_from_sensor[2] = continuous_rotation_angle(prev_enc_angles[2], new_angle);
+    if (positions_from_sensor[2] == FLAG_ENCODER || positions_from_sensor[2] == FLAG_MAGNET + mag_MH || positions_from_sensor[2] == FLAG_MAGNET + mag_ML) {
+      positions_from_sensor[2] = new_angle;
+    }
+    // new_angle = filter_angle(new_angle, prev_enc_angles[2]);
+    // positions_from_sensor[2] += continuous_rotation_angle(prev_enc_angles[2], new_angle);
+    // positions_from_sensor[2] = getMovingAverage(positions_from_sensor[2]);
+    // positions_from_sensor[2] = filter_angle(new_angle, positions_from_sensor[2]);
+    positions_from_sensor[2] = new_angle;
     prev_enc_angles[2] = new_angle;
   }
 
   positions_from_sensor[3] = map(servoYaw.readMicroseconds(), 500, 2500, 0, 270);
   positions_from_sensor[4] = map(servoPitch.readMicroseconds(), 500, 2500, 0, 270);
 
+  // for (int i = 0; i < 3; i++) {
+  //   Serial.printf("%.2lf, ", prev_enc_angles[i]);
+  // }
+  // Serial.println();
   send_data_to_serial(positions_from_sensor);
-  delay(1);
+  delay(SAMPLE_TIME_SENS-1);
 }
 
 void setup1() {    //Core1: For actuating
@@ -97,22 +122,25 @@ void setup1() {    //Core1: For actuating
 
   basePID.SetMode(AUTOMATIC);
   basePID.SetOutputLimits(-255, 255);
-  basePID.SetSampleTime(SAMPLE_TIME);
+  basePID.SetSampleTime(SAMPLE_TIME_PID);
 
   shoulderPID.SetMode(AUTOMATIC);
   shoulderPID.SetOutputLimits(-255, 255);
-  shoulderPID.SetSampleTime(SAMPLE_TIME);
+  shoulderPID.SetSampleTime(SAMPLE_TIME_PID);
 
   elbowPID.SetMode(AUTOMATIC);
   elbowPID.SetOutputLimits(-255, 255);
-  elbowPID.SetSampleTime(SAMPLE_TIME);
+  elbowPID.SetSampleTime(SAMPLE_TIME_PID);
 
   rollPID.SetMode(AUTOMATIC);
   rollPID.SetOutputLimits(-255, 255);
-  rollPID.SetSampleTime(SAMPLE_TIME);
+  rollPID.SetSampleTime(SAMPLE_TIME_PID);
 
   servoYaw.attach(yaw_pin);
   servoPitch.attach(pitch_pin);
+
+  while (!Serial)
+    ;  // Pico takes some time after powering on to get the serial connection
 }
 
 void loop1() {
@@ -154,7 +182,7 @@ void loop1() {
     move_roll(roll_pid_out);
   }
 
-  delay(99);  // a bit less than the sampletime of pid so the pid maybe at correct time
+  delay(SAMPLE_TIME_PID-1);  // a bit less than the sampletime of pid so the pid maybe at correct time
 }
 
 void set_pin_modes() {
@@ -190,6 +218,10 @@ void init_angles() {
   prev_enc_angles[0] = 0.0;
   prev_enc_angles[1] = 0.0;
   prev_enc_angles[2] = 0.0;
+
+  digitalWrite(PIN_DIR_SOFT, LOW);
+  digitalWrite(PIN_DIR_0, LOW);
+  digitalWrite(PIN_DIR_1, HIGH);
 }
 
 double get_angle_in(uint16_t rawAngle, uint8_t angle_unit) {

@@ -12,51 +12,31 @@
     <group name="arm">
         <chain base_link="ArmBase" tip_link="Roll"/>
     </group>
-    <!-- <group name="gripper">
-        <link name="Roll"/>
-        <link name="LeftClaw"/>
-        <link name="RightClaw"/>
-        <joint name="Pitch__Roll"/>
-        <joint name="Joint_LeftClaw"/>
-        <joint name="Joint_RightClaw"/>
-    </group> -->
     <!--GROUP STATES: Purpose: Define a named state for a particular group, in terms of joint values. This is useful to define states like 'folded arms'-->
     <group_state name="ready" group="arm">
-        <joint name="ArmBase__BaseShaft" value="0"/>
-        <joint name="BaseShaft__Shoulder" value="0"/>
+        <joint name="ArmBase__BaseShaft" value="0.4343"/>
+        <joint name="BaseShaft__Shoulder" value="5.1"/>
         <joint name="Elbow__Yaw" value="0"/>
         <joint name="Pitch__Roll" value="0"/>
-        <joint name="Shoulder__Elbow" value="0"/>
+        <joint name="Shoulder__Elbow" value="1.6615"/>
         <joint name="Yaw__Pitch" value="0"/>
     </group_state>
     <group_state name="stand" group="arm">
-        <joint name="ArmBase__BaseShaft" value="0"/>
-        <joint name="BaseShaft__Shoulder" value="0"/>
+        <joint name="ArmBase__BaseShaft" value="0.4343"/>
+        <joint name="BaseShaft__Shoulder" value="5.1"/>
         <joint name="Elbow__Yaw" value="0"/>
         <joint name="Pitch__Roll" value="0"/>
-        <joint name="Shoulder__Elbow" value="0.7836"/>
+        <joint name="Shoulder__Elbow" value="2.47"/>
         <joint name="Yaw__Pitch" value="0"/>
     </group_state>
     <group_state name="backward" group="arm">
-        <joint name="ArmBase__BaseShaft" value="3.1416"/>
-        <joint name="BaseShaft__Shoulder" value="0"/>
+        <joint name="ArmBase__BaseShaft" value="-2.7073"/>
+        <joint name="BaseShaft__Shoulder" value="5.1"/>
         <joint name="Elbow__Yaw" value="0"/>
         <joint name="Pitch__Roll" value="0"/>
-        <joint name="Shoulder__Elbow" value="0"/>
+        <joint name="Shoulder__Elbow" value="1.6691"/>
         <joint name="Yaw__Pitch" value="0"/>
     </group_state>
-    <!-- <group_state name="open" group="gripper">
-        <joint name="Joint_LeftClaw" value="0.021"/>
-        <joint name="Joint_RightClaw" value="-0.021"/>
-        <joint name="Pitch__Roll" value="0"/>
-    </group_state>
-    <group_state name="close" group="gripper">
-        <joint name="Joint_LeftClaw" value="0"/>
-        <joint name="Joint_RightClaw" value="0"/>
-        <joint name="Pitch__Roll" value="0"/>
-    </group_state> -->
-    <!--END EFFECTOR: Purpose: Represent information about an end effector.-->
-    <!-- <end_effector name="gripper" parent_link="Roll" group="gripper" parent_group="arm"/> -->
     <!--VIRTUAL JOINT: Purpose: this element defines a virtual joint between a robot link and an external frame of reference (considered fixed with respect to the robot)-->
     <virtual_joint name="fixed_frame" type="fixed" parent_frame="world" child_link="base_plane"/>
     <!--DISABLE COLLISIONS: By default it is assumed that any link of the robot could potentially come into collision with any other link in the robot. This tag disables collision checking between a specified pair of links. -->

@@ -31,8 +31,8 @@ class ProchestaHWInterface : public hardware_interface::RobotHW {
         hardware_interface::JointStateInterface _joint_state_interface;
         hardware_interface::PositionJointInterface _position_joint_interface;
 
-        joint_limits_interface::PositionJointSaturationInterface _position_joint_saturation_interface;
-        joint_limits_interface::PositionJointSoftLimitsInterface _position_joint_soft_limits_interface;
+        // joint_limits_interface::PositionJointSaturationInterface _position_joint_saturation_interface;
+        // joint_limits_interface::PositionJointSoftLimitsInterface _position_joint_soft_limits_interface;
 
         int _num_joints;
         std::string _joint_names[6];

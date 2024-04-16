@@ -130,7 +130,7 @@
         </collision>
     </link>
     <joint name="ArmBase__BaseShaft" type="revolute">
-        <origin rpy="-1.5708 0 -1.5708" xyz="-0.075617 0.021609 0" />
+        <origin rpy="-1.5708 0 -1.1108" xyz="-0.075617 0.021609 0" />
         <parent link="ArmBase" />
         <child link="BaseShaft" />
         <axis xyz="0 1 0" />
@@ -158,12 +158,12 @@
         </collision>
     </link>
     <joint name="BaseShaft__Shoulder" type="revolute">
-        <origin rpy="1.5535 1.556 -1.5873" xyz="-0.02 -0.1456 0" />
+        <origin rpy="0.5063 1.556 -1.5873" xyz="-0.02 -0.1456 0" />
         <parent link="BaseShaft" />
         <child link="Shoulder" />
         <axis xyz="-0.99989 0.01479 0.00025546" />
         <!-- limits have been calculated manually-->
-        <limit effort="1000" lower="-1" upper="0" velocity="50" />
+        <limit effort="1000" lower="4" upper="5.1" velocity="50" />
         <dynamics damping="10.0" friction="10.0"/>
     </joint>
     <link name="Elbow">
@@ -187,12 +187,12 @@
         </collision>
     </link>
     <joint name="Shoulder__Elbow" type="revolute">
-        <origin rpy="-2.8163 -0.00025546 3.1268" xyz="0.0051765 0.34996 0.00027318" />
+        <origin rpy="-4.3871 -0.00025546 3.1268" xyz="0.0051765 0.34996 0.00027318" />
         <parent link="Shoulder" />
         <child link="Elbow" />
         <axis xyz="1 0 0" />
         <!-- limits have been calculated manually-->
-        <limit effort="1000" lower="-0.5" upper=".7837" velocity="50" />
+        <limit effort="1000" lower="1.37" upper="2.47" velocity="50" />
         <dynamics damping="10.0" friction="10.0"/>
     </joint>
     <link name="Yaw">

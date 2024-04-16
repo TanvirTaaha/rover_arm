@@ -23,6 +23,11 @@ PRESS_OFF = 2
 FLAG_ENCODER = 900
 FLAG_MAGNET = 800
 
+mag_MD = 0
+mag_ML = 1
+mag_MH = 2
+
+
 class SerialCom(object):
     def __init__(self) -> None:
         super(SerialCom, self).__init__()
@@ -51,11 +56,16 @@ class SerialCom(object):
                 continue
 
     def send_data(self, data: str):
-        if len(data) < MSG_LEN:
-            data += '_'*(MSG_LEN - len(data) - 1) + '\n'
-        # rospy.loginfo(data_bytes.encode('utf-8'))
-        self.ser.write(data.encode("utf-8"))
-        self.ser.flush()  # Ensure all data is sent
+        try:
+            if len(data) < MSG_LEN:
+                data += '_'*(MSG_LEN - len(data) - 1) + '\n'
+            # rospy.loginfo(data_bytes.encode('utf-8'))
+            self.ser.write(data.encode("utf-8"))
+            self.ser.flush()  # Ensure all data is sent
+        except serial.SerialException as e:
+            rospy.logerr(f"Error sending data: {e}")
+            self.close_port()
+            self.setup_serial()
 
     def _receive_data(self) -> str:
         self.ser.readline() # to clear up if any, from previous transfer
@@ -73,6 +83,8 @@ class SerialCom(object):
             return self._receive_data()
         except serial.SerialException as e:
             rospy.logerr(f"Error receiving data: {e}")
+            self.close_port()
+            self.setup_serial()
 
 
 
@@ -110,11 +122,11 @@ def service_server(request):
         rospy.loginfo(f"{Fore.CYAN}Requesting again...{Style.RESET_ALL}")
         return service_server(request=request)
     for i, dt in enumerate(float_data):
-        if (dt == FLAG_ENCODER or dt == FLAG_MAGNET):
+        if (dt == FLAG_ENCODER or dt == FLAG_MAGNET + mag_MH or dt == FLAG_MAGNET + mag_ML):
             arm_notif_pub.publish(f"{i}:{dt}")
             dt = 0 # for controller
         setattr(res, f"joint{i+1}", dt) # e.g. res.joint1 = float_data[0]
-    # rospy.loginfo(f"float_data:{float_data}")
+    rospy.loginfo(f"float_data:{float_data}")
     return res
 
 
@@ -142,6 +154,8 @@ def main():
         rospy.spin()
     except serial.SerialException as e:
         rospy.logerr(f"Error receiving data: {e}")
+        serCom.close_port()
+        serCom.setup_serial()
 
 if __name__ == "__main__":
     try:

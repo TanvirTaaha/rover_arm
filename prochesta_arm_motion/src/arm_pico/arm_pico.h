@@ -71,7 +71,20 @@
 
 #define MSG_LEN 45
 
-#define SAMPLE_TIME 100  // millis, SampleTime for PID controller
+#define SAMPLE_TIME_PID 100  // millis, SampleTime for PID controller
+
+const double CUT_OFF_FREQ = 2.0; //Hz
+const double SAMPLE_TIME_SENS = 100.0;  // millis, SampleTime for Sensor read
+const double TIME_CONSTANT  = 1.0 / (2.0 * PI * CUT_OFF_FREQ); 
+const double SampleTime_by_SampleTime_plus_TimeConstant = (SAMPLE_TIME_SENS / (SAMPLE_TIME_SENS + TIME_CONSTANT));
+const double TimeConstant_by_SampleTime_plus_TimeConstant = (TIME_CONSTANT / (SAMPLE_TIME_SENS + TIME_CONSTANT));
+
+const int numReadings = 8; // Number of readings to average
+double readings[numReadings]; // Array to store past readings
+int readIndex = 0;        // Index for the next reading in the array
+double total = 0.0;        // Variable to store the sum of readings
+
+
 
 extern char sending_data_buffer[MSG_LEN];
 extern char receiving_data_buffer[MSG_LEN];
@@ -161,5 +174,7 @@ double roll_steps_to_deg(double steps);
 
 void init_angles();
 double continuous_rotation_angle(int old_reading, int new_reading);
+double filter_angle(double newAngle, double previousFilteredAngle);
+double getMovingAverage(double newValue);
 #endif
 #pragma once

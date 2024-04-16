@@ -5,7 +5,8 @@
 int check_I2C_soft()  // checks if sensor is connected properly over I2C
 {
   softWire.beginTransmission(addr_encdr);
-  byte error = softWire.endTransmission();
+  byte error = 1;
+  error = softWire.endTransmission();
   if (error)
     return 1;
   else
@@ -31,18 +32,19 @@ int check_Magnet_soft()  // checks is the sensor has a properly placed magnet
     // snprintf(log_data, 30, "MD:Magnet Detected");
     // log_msg.data = log_data;
     // ard_log_arm.publish(&log_msg);
-    return 0;
+    return mag_MD; //magnet detected
   } else {
     if (magnetStatus & (1 << 4)) {
       // snprintf(log_data, 30, "ML:Magnet Low");
       // log_msg.data = log_data;
       // ard_log_arm.publish(&log_msg);
+      return mag_ML; // magnet LOW(far away)
     } else {
       // snprintf(log_data, 30, "MH:Magnet High");
       // log_msg.data = log_data;
       // ard_log_arm.publish(&log_msg);
+      return mag_MH; // magnet HIGH(too close)
     }
-    return 1;
   }
 }
 
@@ -68,7 +70,8 @@ uint16_t get_raw_angle_soft()  // outputs the raw angle
 int check_I2C_0()  // checks if sensor is connected properly over I2C
 {
   Wire.beginTransmission(addr_encdr);
-  byte error = Wire.endTransmission();
+  byte error = 1;
+  error = Wire.endTransmission();
   if (error)
     return 1;
   else
@@ -93,18 +96,19 @@ int check_Magnet_0()  // checks is the sensor has a properly placed magnet
     // snprintf(log_data, 30, "MD:Magnet Detected");
     // log_msg.data = log_data;
     // ard_log_arm.publish(&log_msg);
-    return 0;
+    return mag_MD; //magnet detected
   } else {
     if (magnetStatus & (1 << 4)) {
       // snprintf(log_data, 30, "ML:Magnet Low");
       // log_msg.data = log_data;
       // ard_log_arm.publish(&log_msg);
+      return mag_ML; // magnet LOW(far away)
     } else {
       // snprintf(log_data, 30, "MH:Magnet High");
       // log_msg.data = log_data;
       // ard_log_arm.publish(&log_msg);
+      return mag_MH; // magnet HIGH(too close)
     }
-    return 1;
   }
 }
 
@@ -130,7 +134,8 @@ uint16_t get_raw_angle_0()  // outputs the raw angle
 int check_I2C_1()  // checks if sensor is connected properly over I2C
 {
   Wire1.beginTransmission(addr_encdr);
-  byte error = Wire1.endTransmission();
+  byte error = 1;
+  error = Wire1.endTransmission();
   if (error)
     return 1;
   else
@@ -155,18 +160,19 @@ int check_Magnet_1()  // checks is the sensor has a properly placed magnet
     // snprintf(log_data, 30, "MD:Magnet Detected");
     // log_msg.data = log_data;
     // ard_log_arm.publish(&log_msg);
-    return 0;
+    return mag_MD; //magnet detected
   } else {
     if (magnetStatus & (1 << 4)) {
       // snprintf(log_data, 30, "ML:Magnet Low");
       // log_msg.data = log_data;
       // ard_log_arm.publish(&log_msg);
+      return mag_ML; // magnet LOW(far away)
     } else {
       // snprintf(log_data, 30, "MH:Magnet High");
       // log_msg.data = log_data;
       // ard_log_arm.publish(&log_msg);
+      return mag_MH; // magnet HIGH(too close)
     }
-    return 1;
   }
 }
 
@@ -211,3 +217,25 @@ void encoder_init() {
   interrupts();
 }
 
+// ######################################### Filtering #############################################
+
+double filter_angle(double newAngle, double previousFilteredAngle) {
+  // return SampleTime_by_SampleTime_plus_TimeConstant * newAngle +
+  //        TimeConstant_by_SampleTime_plus_TimeConstant * previousFilteredAngle;
+  if(newAngle - previousFilteredAngle > 20) return previousFilteredAngle;
+  else return newAngle;
+}
+
+double getMovingAverage(double newValue) {
+  // Add the new value to the readings array
+  readings[readIndex] = newValue;
+
+  // Update the index for the next reading (circular buffer)
+  readIndex = (readIndex + 1) % numReadings;
+
+  // Calculate the total by subtracting the oldest reading and adding the new one
+  total = total - readings[(readIndex + numReadings + 1) % numReadings] + newValue;
+
+  // Calculate and return the average
+  return total / numReadings;
+}
