@@ -256,7 +256,7 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz/Orbit
-      Distance: 3.986708879470825
+      Distance: 5.38720703125
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
@@ -272,9 +272,9 @@ Visualization Manager:
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 0.325000137090683
+      Pitch: 0.7299997806549072
       Target Frame: base_plane
-      Yaw: 6.0249528884887695
+      Yaw: 0.9317678809165955
     Saved: ~
 Window Geometry:
   Displays:

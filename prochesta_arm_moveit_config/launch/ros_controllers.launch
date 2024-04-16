@@ -5,7 +5,11 @@
   <rosparam file="$(find prochesta_arm_moveit_config)/config/ros_controllers.yaml" command="load"/>
 
   <!-- Load the controllers -->
-  <node name="controller_spawner" pkg="controller_manager" type="spawner" respawn="false"
-    output="screen" args="arm_controller"/>
+  <!-- controller for updating joint states -->
+  <node pkg="controller_manager" type="controller_manager" args="spawn update_joints_controller" name="joint_state_controller_spawner" respawn="false" respawn_delay="0" output="screen"/>
+  <!-- joint trajectory controller as moveit normally requires, loaded not spawned -->
+  <node pkg="controller_manager" type="controller_manager" args="load arm_controller" name="arm_controller_loader" respawn="false" respawn_delay="0" output="screen"/>
+  <!-- joint group position controller which is required for servoing -->
+  <node pkg="controller_manager" type="controller_manager" args="spawn joint_group_position_controller" name="joint_group_position_controller_spawner" respawn="false" respawn_delay="0" output="screen"/>
 
 </launch>

@@ -31,10 +31,4 @@
     <!-- <node name="joint_state_publisher" pkg="joint_state_publisher" type="joint_state_publisher"/> -->
     <!-- Robot state publisher for publishing robot-joint states from controller to rviz -->
     <node pkg="robot_state_publisher" type="robot_state_publisher" name="state_publisher" output="screen" respawn="true" />
-
-    <!-- Launch controllers -->
-    <node name="controller_spawner" pkg="controller_manager" type="spawner" output="screen" respawn="false" respawn_delay="0" args="
-            update_joints_controller
-            arm_controller
-        " />
 </launch>
