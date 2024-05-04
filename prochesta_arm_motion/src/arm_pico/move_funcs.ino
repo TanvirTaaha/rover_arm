@@ -145,14 +145,11 @@ void move_gripper(int command) {
 
 void move_press(int command) {
   if (command == PRESS_ON) {
-    digitalWrite(press_pin_a, HIGH);
-    digitalWrite(press_pin_b, LOW);
+    digitalWrite(press_pin, HIGH);
   } else if (PRESS_OFF) {
-    digitalWrite(press_pin_a, LOW);
-    digitalWrite(press_pin_b, HIGH);
+    digitalWrite(press_pin, LOW);
   } else {
-    digitalWrite(press_pin_a, LOW);
-    digitalWrite(press_pin_b, LOW);
+    digitalWrite(press_pin, LOW);
   }
 }
 
@@ -177,6 +174,5 @@ void all_stop(void) {
   digitalWrite(gripper_pin_a, LOW);
   digitalWrite(gripper_pin_b, LOW);
 
-  digitalWrite(press_pin_a, LOW);
-  digitalWrite(press_pin_b, LOW);
+  digitalWrite(press_pin, LOW);
 }

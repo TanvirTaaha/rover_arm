@@ -59,7 +59,7 @@ class SerialCom(object):
         try:
             if len(data) < MSG_LEN:
                 data += '_'*(MSG_LEN - len(data) - 1) + '\n'
-            # rospy.loginfo(data_bytes.encode('utf-8'))
+            rospy.loginfo(f"serial.write:'{data.encode('utf-8')}'")
             self.ser.write(data.encode("utf-8"))
             self.ser.flush()  # Ensure all data is sent
         except serial.SerialException as e:
@@ -100,7 +100,7 @@ def cb_from_controller(msg: SixJoints):
     data += "_" + f"{msg.joint4:.2f}"
     data += "_" + f"{msg.joint5:.2f}"
     data += "_" + f"{msg.joint6:.2f}"
-    # rospy.loginfo(f"Got msg..Sending serial:{data}")
+    rospy.loginfo(f"{Fore.YELLOW}Got command..Sending serial:{data}{Style.RESET_ALL}")
     serCom.send_data(f"a{data}")  # Leading a for differenciating between position cmds and gripper/press cmds
 
 
@@ -129,7 +129,7 @@ def service_server(request):
     rospy.loginfo(f"float_data:{float_data}")
     return res
 
-
+#This callback is for manual command, only way to control gripper and optional way to override other joints
 def cb_arm_cmd(msg: String):
     # rospy.loginfo(f"Got gripper or roll command:{msg.data}")
     serCom.send_data(msg.data)

@@ -33,6 +33,8 @@ void setup() {  // Core0: For communication(i2c & serial)
     ;  // Pico takes some time after powering on to get the serial connection
 }
 
+
+
 void loop() {  // Serial r/w, i2cSoft, i2c1, i2c0
   if (Serial.available() > 0) {
     read_data_from_serial();
@@ -40,14 +42,14 @@ void loop() {  // Serial r/w, i2cSoft, i2c1, i2c0
 
   if (check_I2C_soft()) {  // base
     prev_enc_angles[0] = 0;
-    basePID.SetMode(MANUAL);
+    basePID.SetMode(MANUAL);                  // But have to be manual if no sensor data is present
     positions_from_sensor[0] = FLAG_ENCODER;  // 900
   } else if (check_Magnet_soft()) {
     prev_enc_angles[0] = 0;
-    basePID.SetMode(MANUAL);
+    basePID.SetMode(MANUAL);                                       // But have to be manual if no sensor data is present
     positions_from_sensor[0] = FLAG_MAGNET + check_Magnet_soft();  // 800
   } else {
-    basePID.SetMode(AUTOMATIC);
+    // basePID.SetMode(AUTOMATIC); // No need if sensor data is present(sometimes sensor data may be present still manual can be sent)
     new_angle = get_angle_in(get_raw_angle_soft(), ANGLE_DEG);
     if (positions_from_sensor[0] == FLAG_ENCODER || positions_from_sensor[0] == FLAG_MAGNET + mag_MH || positions_from_sensor[0] == FLAG_MAGNET + mag_ML) {
       positions_from_sensor[0] = new_angle;
@@ -62,14 +64,14 @@ void loop() {  // Serial r/w, i2cSoft, i2c1, i2c0
 
   if (check_I2C_0()) {  // shoulder
     prev_enc_angles[1] = 0;
-    shoulderPID.SetMode(MANUAL);
+    shoulderPID.SetMode(MANUAL);  // But have to be manual if no sensor data is present
     positions_from_sensor[1] = FLAG_ENCODER;
   } else if (check_Magnet_0()) {
     prev_enc_angles[1] = 0;
-    shoulderPID.SetMode(MANUAL);
+    shoulderPID.SetMode(MANUAL);  // But have to be manual if no sensor data is present
     positions_from_sensor[1] = FLAG_MAGNET + check_Magnet_0();
   } else {
-    shoulderPID.SetMode(AUTOMATIC);
+    // shoulderPID.SetMode(AUTOMATIC); // No need if sensor data is present(sometimes sensor data may be present still manual can be sent)
     new_angle = get_angle_in(get_raw_angle_0(), ANGLE_DEG);
     if (positions_from_sensor[1] == FLAG_ENCODER || positions_from_sensor[1] == FLAG_MAGNET + mag_MH || positions_from_sensor[1] == FLAG_MAGNET + mag_ML) {
       positions_from_sensor[1] = new_angle;
@@ -84,14 +86,14 @@ void loop() {  // Serial r/w, i2cSoft, i2c1, i2c0
 
   if (check_I2C_1()) {  // elbow
     prev_enc_angles[2] = 0;
-    elbowPID.SetMode(MANUAL);
+    elbowPID.SetMode(MANUAL);  // But have to be manual if no sensor data is present
     positions_from_sensor[2] = FLAG_ENCODER;
   } else if (check_Magnet_1()) {
     prev_enc_angles[2] = 0;
-    elbowPID.SetMode(MANUAL);
+    elbowPID.SetMode(MANUAL);  // But have to be manual if no sensor data is present
     positions_from_sensor[2] = FLAG_MAGNET + check_Magnet_1();
   } else {
-    elbowPID.SetMode(AUTOMATIC);
+    // elbowPID.SetMode(AUTOMATIC); // No need if sensor data is present(sometimes sensor data may be present still manual can be sent)
     new_angle = get_angle_in(get_raw_angle_1(), ANGLE_DEG);
     if (positions_from_sensor[2] == FLAG_ENCODER || positions_from_sensor[2] == FLAG_MAGNET + mag_MH || positions_from_sensor[2] == FLAG_MAGNET + mag_ML) {
       positions_from_sensor[2] = new_angle;
@@ -107,12 +109,11 @@ void loop() {  // Serial r/w, i2cSoft, i2c1, i2c0
   positions_from_sensor[3] = map(servoYaw.readMicroseconds(), 500, 2500, 0, 270);
   positions_from_sensor[4] = map(servoPitch.readMicroseconds(), 500, 2500, 0, 270);
 
-  // for (int i = 0; i < 3; i++) {
-  //   Serial.printf("%.2lf, ", prev_enc_angles[i]);
-  // }
-  // Serial.println();
-  send_data_to_serial(positions_from_sensor);
-  delay(SAMPLE_TIME_SENS-1);
+
+  if (Serial.availableForWrite() > MSG_LEN) { // if the buffer has no space it will block printing. I don't want that
+    send_data_to_serial(positions_from_sensor);
+  }
+  delay(SAMPLE_TIME_SENS - 1);
 }
 
 void setup1() {    //Core1: For actuating
@@ -182,7 +183,95 @@ void loop1() {
     move_roll(roll_pid_out);
   }
 
-  delay(SAMPLE_TIME_PID-1);  // a bit less than the sampletime of pid so the pid maybe at correct time
+  delay(SAMPLE_TIME_PID - 1);  // a bit less than the sampletime of pid so the pid maybe at correct time
+}
+
+void process_manual_commands(char c) {
+  // Serial.printf("manual, %c\n", c);
+  if (c == 'b' || c == 'B') {
+    if (c == 'b') {  // backward
+      analogWrite(base_pin_a, 0);
+      analogWrite(base_pin_b, 255);
+      // Serial.println("b-");
+    } else {  // forward
+      analogWrite(base_pin_a, 255);
+      analogWrite(base_pin_b, 0);
+      // Serial.println("b+");
+    }
+    delay(250);
+    analogWrite(base_pin_a, 0);
+    analogWrite(base_pin_b, 0);
+  } else if (c == 's' || c == 'S') {
+
+    if (c == 's') {  // backward
+      analogWrite(shoulder_pin_a, 0);
+      analogWrite(shoulder_pin_b, 255);
+      // Serial.println("s-");
+    } else {  // forward
+      analogWrite(shoulder_pin_a, 255);
+      analogWrite(shoulder_pin_b, 0);
+      // Serial.println("s+");
+    }
+    delay(250);
+    analogWrite(shoulder_pin_a, 0);
+    analogWrite(shoulder_pin_b, 0);
+  } else if (c == 'e' || c == 'E') {
+
+    if (c == 'e') {  // backward
+      analogWrite(elbow_pin_a, 0);
+      analogWrite(elbow_pin_b, 255);
+      // Serial.println("e-");
+    } else {  // forward
+      analogWrite(elbow_pin_a, 255);
+      analogWrite(elbow_pin_b, 0);
+      // Serial.println("e+");
+    }
+    delay(250);
+    analogWrite(elbow_pin_a, 0);
+    analogWrite(elbow_pin_b, 0);
+  } else if (c == 'r' || c == 'R') {
+    if (c == 'r') {  // backward
+      analogWrite(roll_pin_a, 0);
+      analogWrite(roll_pin_b, 255);
+      // Serial.println("r-");
+    } else {  // forward
+      analogWrite(roll_pin_a, 255);
+      analogWrite(roll_pin_b, 0);
+      // Serial.println("r+");
+    }
+    delay(250);
+    analogWrite(roll_pin_a, 0);
+    analogWrite(roll_pin_b, 0);
+  } else if (c == 'g' || c == 'G') {
+
+    if (c == 'g') {  // backward
+      analogWrite(gripper_pin_a, 0);
+      analogWrite(gripper_pin_b, 255);
+      // Serial.println("g-");
+    } else {  // forward
+      analogWrite(gripper_pin_a, 255);
+      analogWrite(gripper_pin_b, 0);
+      // Serial.println("g+");
+    }
+    delay(250);
+    analogWrite(gripper_pin_a, 0);
+    analogWrite(gripper_pin_b, 0);
+  } else if (c == 'p' || c == 'P') {
+    if (c == 'p') {  // backward
+      servoPitch.writeMicroseconds((servoPitch.readMicroseconds() - 10));
+      // Serial.print("pitch: ");
+      // Serial.println(servoPitch.readMicroseconds());
+    } else {  // forward
+      servoPitch.writeMicroseconds((servoPitch.readMicroseconds() + 10));
+      // Serial.print("pitch: ");
+      // Serial.println(servoPitch.readMicroseconds());
+    }
+    delay(50);
+  } else if (c == 't' || c == 'T') {
+    move_press(PRESS_ON);
+    delay(250);
+    move_press(PRESS_OFF);
+  }
 }
 
 void set_pin_modes() {
@@ -196,8 +285,7 @@ void set_pin_modes() {
   pinMode(roll_pin_b, OUTPUT);
   pinMode(gripper_pin_a, OUTPUT);
   pinMode(gripper_pin_b, OUTPUT);
-  pinMode(press_pin_a, OUTPUT);
-  pinMode(press_pin_b, OUTPUT);
+  pinMode(press_pin, OUTPUT);
   pinMode(pitch_pin, OUTPUT);
   pinMode(yaw_pin, OUTPUT);
 
@@ -214,6 +302,20 @@ void set_pin_modes() {
   pinMode(ROTB, INPUT_PULLUP);
 }
 
+void set_all_pid_automatic() {
+  basePID.SetMode(AUTOMATIC);
+  shoulderPID.SetMode(AUTOMATIC);
+  elbowPID.SetMode(AUTOMATIC);
+  rollPID.SetMode(AUTOMATIC);
+}
+
+void set_all_pid_manual() {
+  basePID.SetMode(MANUAL);
+  shoulderPID.SetMode(MANUAL);
+  elbowPID.SetMode(MANUAL);
+  rollPID.SetMode(MANUAL);
+}
+
 void init_angles() {
   prev_enc_angles[0] = 0.0;
   prev_enc_angles[1] = 0.0;
@@ -222,6 +324,8 @@ void init_angles() {
   digitalWrite(PIN_DIR_SOFT, LOW);
   digitalWrite(PIN_DIR_0, LOW);
   digitalWrite(PIN_DIR_1, HIGH);
+
+  // servoPitch.writeMicroseconds(SERVO_MIN);
 }
 
 double get_angle_in(uint16_t rawAngle, uint8_t angle_unit) {

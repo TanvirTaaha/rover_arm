@@ -32,6 +32,7 @@
 #define elbow_pin_a 8  // pwm
 #define elbow_pin_b 9  // pwm
 
+#define press_pin 0  //
 #define pitch_pin 2  //
 #define yaw_pin 3    //
 
@@ -40,9 +41,6 @@
 
 #define gripper_pin_a 12  //
 #define gripper_pin_b 13  //
-
-#define press_pin_a 0  //
-#define press_pin_b 1  //
 
 #define GRIP_CLOSE 1
 #define GRIP_OPEN 2
@@ -133,6 +131,10 @@ Servo servoYaw;
 Servo servoPitch;
 
 // necessary functions
+void set_all_pid_manual();
+void set_all_pid_automatic();
+void process_manual_commands(char c);
+
 void set_pin_modes();
 int check_I2C_soft(int address);  // checks if sensor is connected properly over I2C
 int check_Magnet_soft();          // checks is the sensor has a properly placed magnet
