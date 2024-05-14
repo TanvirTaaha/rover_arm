@@ -106,11 +106,11 @@ void loop() {  // Serial r/w, i2cSoft, i2c1, i2c0
     prev_enc_angles[2] = new_angle;
   }
 
-  positions_from_sensor[3] = map(servoYaw.readMicroseconds(), 500, 2500, 0, 270);
-  positions_from_sensor[4] = map(servoPitch.readMicroseconds(), 500, 2500, 0, 270);
+  positions_from_sensor[3] = map(servoYaw.readMicroseconds(), SERVO_MIN_MICROS, SERVO_MAX_MICROS, 0, 270);
+  positions_from_sensor[4] = map(servoPitch.readMicroseconds(), SERVO_MIN_MICROS, SERVO_MAX_MICROS, 0, 270);
 
-
-  if (Serial.availableForWrite() > MSG_LEN) { // if the buffer has no space it will block printing. I don't want that
+  // Sending will be stopped if commanded
+  if (angle_values_requested) {
     send_data_to_serial(positions_from_sensor);
   }
   delay(SAMPLE_TIME_SENS - 1);
@@ -134,7 +134,7 @@ void setup1() {    //Core1: For actuating
   elbowPID.SetSampleTime(SAMPLE_TIME_PID);
 
   rollPID.SetMode(AUTOMATIC);
-  rollPID.SetOutputLimits(-255, 255);
+  rollPID.SetOutputLimits(-127, 127);  // roll motor rpm limit(so that it moves slowly)
   rollPID.SetSampleTime(SAMPLE_TIME_PID);
 
   servoYaw.attach(yaw_pin);
@@ -149,11 +149,11 @@ void loop1() {
   if (ros_cmd_positions[5] == ROLL_CW) {  // manual roll for screw
     roll_prev_manual = true;
     rollPID.SetMode(MANUAL);
-    move_roll(250);
+    move_roll(100);
   } else if (ros_cmd_positions[5] == ROLL_CCW) {  // manual roll for screw
     roll_prev_manual = true;
     rollPID.SetMode(MANUAL);
-    move_roll(-250);
+    move_roll(-100);
   } else if (roll_prev_manual) {
     roll_prev_manual = false;
     move_roll(0);  // stop
@@ -163,8 +163,10 @@ void loop1() {
   move_gripper(ros_cmd_positions[6]);
   move_press(ros_cmd_positions[7]);
 
-  servoYaw.writeMicroseconds(map(ros_cmd_positions[3], 0, 270, 500, 2500));
-  servoPitch.writeMicroseconds(map(ros_cmd_positions[4], 0, 270, 500, 2500));
+  if (ros_cmd_positions[4] <= PITCH_SERVO_HIGH_DEGREE && ros_cmd_positions[4] >= PITCH_SERVO_LOW_DEGREE) {
+    servoPitch.writeMicroseconds(map(ros_cmd_positions[4], 0, 270, SERVO_MIN_MICROS, SERVO_MAX_MICROS));
+  }
+  servoYaw.writeMicroseconds(map(ros_cmd_positions[3], 0, 270, SERVO_MIN_MICROS, SERVO_MAX_MICROS));
 
   if (basePID.GetMode() == AUTOMATIC) {
     basePID.Compute();
@@ -186,88 +188,123 @@ void loop1() {
   delay(SAMPLE_TIME_PID - 1);  // a bit less than the sampletime of pid so the pid maybe at correct time
 }
 
-void process_manual_commands(char c) {
-  // Serial.printf("manual, %c\n", c);
-  if (c == 'b' || c == 'B') {
-    if (c == 'b') {  // backward
+void process_manual_commands(char* cmd) {
+  if (cmd[0] == '0') {
+    all_stop();
+    return;
+  }
+  int speed;
+  if (cmd[0] == 'b' || cmd[0] == 'B') {
+    if (cmd[1] != '_') {  // has a speed value also
+      sscanf(cmd + 1, "%d", &speed);
+      move_base(speed);
+    } else {                // must be coming from keyboard
+      if (cmd[0] == 'b') {  // backward
+        analogWrite(base_pin_a, 0);
+        analogWrite(base_pin_b, 255);
+        // Serial.println("b-");
+      } else {  // forward
+        analogWrite(base_pin_a, 255);
+        analogWrite(base_pin_b, 0);
+        // Serial.println("b+");
+      }
+      delay(250);
       analogWrite(base_pin_a, 0);
-      analogWrite(base_pin_b, 255);
-      // Serial.println("b-");
-    } else {  // forward
-      analogWrite(base_pin_a, 255);
       analogWrite(base_pin_b, 0);
-      // Serial.println("b+");
     }
-    delay(250);
-    analogWrite(base_pin_a, 0);
-    analogWrite(base_pin_b, 0);
-  } else if (c == 's' || c == 'S') {
-
-    if (c == 's') {  // backward
+  } else if (cmd[0] == 's' || cmd[0] == 'S') {
+    if (cmd[1] != '_') {  // has a speed value also
+      sscanf(cmd + 1, "%d", &speed);
+      move_shoulder(speed);
+    } else {                // must be coming from keyboard
+      if (cmd[0] == 's') {  // backward
+        analogWrite(shoulder_pin_a, 0);
+        analogWrite(shoulder_pin_b, 255);
+        // Serial.println("s-");
+      } else {  // forward
+        analogWrite(shoulder_pin_a, 255);
+        analogWrite(shoulder_pin_b, 0);
+        // Serial.println("s+");
+      }
+      delay(250);
       analogWrite(shoulder_pin_a, 0);
-      analogWrite(shoulder_pin_b, 255);
-      // Serial.println("s-");
-    } else {  // forward
-      analogWrite(shoulder_pin_a, 255);
       analogWrite(shoulder_pin_b, 0);
-      // Serial.println("s+");
     }
-    delay(250);
-    analogWrite(shoulder_pin_a, 0);
-    analogWrite(shoulder_pin_b, 0);
-  } else if (c == 'e' || c == 'E') {
-
-    if (c == 'e') {  // backward
+  } else if (cmd[0] == 'e' || cmd[0] == 'E') {
+    if (cmd[1] != '_') {  // has a speed value also
+      sscanf(cmd + 1, "%d", &speed);
+      move_elbow(speed);
+    } else {                // must be coming from keyboard
+      if (cmd[0] == 'e') {  // backward
+        analogWrite(elbow_pin_a, 0);
+        analogWrite(elbow_pin_b, 255);
+        // Serial.println("e-");
+      } else {  // forward
+        analogWrite(elbow_pin_a, 255);
+        analogWrite(elbow_pin_b, 0);
+        // Serial.println("e+");
+      }
+      delay(250);
       analogWrite(elbow_pin_a, 0);
-      analogWrite(elbow_pin_b, 255);
-      // Serial.println("e-");
-    } else {  // forward
-      analogWrite(elbow_pin_a, 255);
       analogWrite(elbow_pin_b, 0);
-      // Serial.println("e+");
     }
-    delay(250);
-    analogWrite(elbow_pin_a, 0);
-    analogWrite(elbow_pin_b, 0);
-  } else if (c == 'r' || c == 'R') {
-    if (c == 'r') {  // backward
+  } else if (cmd[0] == 'r' || cmd[0] == 'R') {
+    if (cmd[1] != '_') {  // has a speed value also
+      sscanf(cmd + 1, "%d", &speed);
+      if (speed < -ROLL_MAX_PWM) {
+        move_roll(-ROLL_MAX_PWM);
+      } else if (speed > ROLL_MAX_PWM) {
+        move_roll(ROLL_MAX_PWM)
+      } else {
+        move_roll(speed);
+      }
+    } else {                // must be coming from keyboard
+      if (cmd[0] == 'r') {  // backward
+        analogWrite(roll_pin_a, 0);
+        analogWrite(roll_pin_b, ROLL_MAX_PWM);  // roll motor rpm limit(so that it moves slowly)
+        // Serial.println("r-");
+      } else {                         // forward
+        analogWrite(roll_pin_a, ROLL_MAX_PWM);  // roll motor rpm limit(so that it moves slowly)
+        analogWrite(roll_pin_b, 0);
+        // Serial.println("r+");
+      }
+      delay(100);
       analogWrite(roll_pin_a, 0);
-      analogWrite(roll_pin_b, 255);
-      // Serial.println("r-");
-    } else {  // forward
-      analogWrite(roll_pin_a, 255);
       analogWrite(roll_pin_b, 0);
-      // Serial.println("r+");
     }
-    delay(250);
-    analogWrite(roll_pin_a, 0);
-    analogWrite(roll_pin_b, 0);
-  } else if (c == 'g' || c == 'G') {
-
-    if (c == 'g') {  // backward
+  } else if (cmd[0] == 'g' || cmd[0] == 'G') {
+    if (cmd[1] != '_') {  // has a speed value also
+      sscanf(cmd + 1, "%d", &speed);
+      move_gripper(speed);
+    } else {                // must be coming from keyboard
+      if (cmd[0] == 'g') {  // backward
+        analogWrite(gripper_pin_a, 0);
+        analogWrite(gripper_pin_b, 255);
+        // Serial.println("g-");
+      } else {  // forward
+        analogWrite(gripper_pin_a, 255);
+        analogWrite(gripper_pin_b, 0);
+        // Serial.println("g+");
+      }
+      delay(250);
       analogWrite(gripper_pin_a, 0);
-      analogWrite(gripper_pin_b, 255);
-      // Serial.println("g-");
-    } else {  // forward
-      analogWrite(gripper_pin_a, 255);
       analogWrite(gripper_pin_b, 0);
-      // Serial.println("g+");
     }
-    delay(250);
-    analogWrite(gripper_pin_a, 0);
-    analogWrite(gripper_pin_b, 0);
-  } else if (c == 'p' || c == 'P') {
-    if (c == 'p') {  // backward
-      servoPitch.writeMicroseconds((servoPitch.readMicroseconds() - 10));
+  } else if (cmd[0] == 'p' || cmd[0] == 'P') {
+    int micros;
+    if (cmd[0] == 'p') {  // backward
+      micros = servoPitch.readMicroseconds() - 10;
       // Serial.print("pitch: ");
       // Serial.println(servoPitch.readMicroseconds());
     } else {  // forward
-      servoPitch.writeMicroseconds((servoPitch.readMicroseconds() + 10));
+      micros = servoPitch.readMicroseconds() + 10;
       // Serial.print("pitch: ");
       // Serial.println(servoPitch.readMicroseconds());
     }
-    delay(50);
-  } else if (c == 't' || c == 'T') {
+    if (micros <= PITCH_SERVO_HIGH && micros >= PITCH_SERVO_LOW) {
+      servoPitch.writeMicroseconds(micros);
+    }
+  } else if (cmd[0] == 't' || cmd[0] == 'T') {
     move_press(PRESS_ON);
     delay(250);
     move_press(PRESS_OFF);
@@ -325,7 +362,7 @@ void init_angles() {
   digitalWrite(PIN_DIR_0, LOW);
   digitalWrite(PIN_DIR_1, HIGH);
 
-  // servoPitch.writeMicroseconds(SERVO_MIN);
+  servoPitch.writeMicroseconds(SERVO_MIDDLE);
 }
 
 double get_angle_in(uint16_t rawAngle, uint8_t angle_unit) {

@@ -35,7 +35,7 @@ void read_data_from_serial() {
       set_all_pid_automatic();
       for (int i = 1, j = 0, last_i = 0; i < bytes_read && j < 6; i++) {
         // '\n' '\r' for reading 6 values anyhow otherwise if data is broken while sending you will loose the serialization
-        if (receiving_data_buffer[i] == '_' || receiving_data_buffer[i] == '\r' || receiving_data_buffer[i] == '\n') { 
+        if (receiving_data_buffer[i] == '_' || receiving_data_buffer[i] == '\r' || receiving_data_buffer[i] == '\n') {
           sscanf(receiving_data_buffer + last_i, "%lf", &ros_cmd_positions[j++]);
           // Serial.print("receiving_data_buffer + last_i:");
           // Serial.print(receiving_data_buffer + last_i);
@@ -44,18 +44,16 @@ void read_data_from_serial() {
           last_i = i + 1;
         }
       }
-    } else if (receiving_data_buffer[0] == 'r') { // roll
+    } else if (receiving_data_buffer[0] == 'r') {  // roll
       sscanf(receiving_data_buffer + 1, "%lf", &ros_cmd_positions[5]);
-    } else if (receiving_data_buffer[0] == 'g') { // grip
+    } else if (receiving_data_buffer[0] == 'g') {  // grip
       sscanf(receiving_data_buffer + 1, "%lf", &ros_cmd_positions[6]);
-    } else if (receiving_data_buffer[0] == 'p') { // press
+    } else if (receiving_data_buffer[0] == 'p') {  // press
       sscanf(receiving_data_buffer + 1, "%lf", &ros_cmd_positions[7]);
-    } else if (receiving_data_buffer[0] == 'm') { // manual
+    } else if (receiving_data_buffer[0] == 'm') {  // manual
       set_all_pid_manual();
-      char c;
-      sscanf(receiving_data_buffer + 1, "%c", &c);
       // Serial.println("read_data_from_serial");
-      process_manual_commands(c);
+      process_manual_commands(receiving_data_buffer + 1);
     }
 
     // for (int i = 0; i < 6; i++) {
@@ -65,3 +63,5 @@ void read_data_from_serial() {
     // }
   }
 }
+
+

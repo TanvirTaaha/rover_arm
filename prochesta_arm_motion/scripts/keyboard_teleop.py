@@ -62,7 +62,7 @@ class PublishThread(threading.Thread):
 
     def stop(self):
         self.done = True
-        self.update('')
+        self.update('0')
         self.join()
 
     def run(self):
@@ -78,12 +78,11 @@ class PublishThread(threading.Thread):
             self.condition.release()
 
             # Publish.
-            if self.key != '':
-                self.publisher.publish(msg)
+            self.publisher.publish(msg)
 
         # Publish empty message when thread exits.
-        # msg.data = ''
-        # self.publisher.publish(msg)
+        msg.data = f'm0'
+        self.publisher.publish(msg)
 
 class ForwardKinematics(object):
     def __init__(self) -> None:
@@ -101,7 +100,7 @@ class ForwardKinematics(object):
             if rlist:
                 key = sys.stdin.read(1)
             else:
-                key = ''
+                key = '0'
             termios.tcsetattr(sys.stdin, termios.TCSADRAIN, settings)
         return key
 
@@ -120,17 +119,17 @@ class ForwardKinematics(object):
         self.settings = ForwardKinematics.saveTerminalSettings()
         self.key_timeout = rospy.get_param("~key_timeout", 0.5)
         print(key_bindings_msg)
-        while True:
+        while not rospy.is_shutdown():
+            self.pub_thread.wait_for_subscribers()
             key = self.getKey(self.settings, self.key_timeout)
-            if key == 'q':
+            if key == 'q' or key == '\x03':
                 print("Quit request received. Stopping...")
                 break
             self.pub_thread.update(key)
-    
+            
         self.pub_thread.stop()
         ForwardKinematics.restoreTerminalSettings(self.settings)
-
-
+    
 
 if __name__=="__main__":
     fk = ForwardKinematics()

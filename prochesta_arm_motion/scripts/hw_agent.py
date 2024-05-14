@@ -27,6 +27,9 @@ mag_MD = 0
 mag_ML = 1
 mag_MH = 2
 
+JOINT_SENSOR_POSITIONS = []
+PICO_CORE_TEMPERATURE = 0
+LAST_UPDATED_ns = 0
 
 class SerialCom(object):
     def __init__(self) -> None:
@@ -47,12 +50,12 @@ class SerialCom(object):
                 return self.ser
             except serial.SerialException as e:
                 rospy.logerr(f"Serial connection failed: {e}")
-                rate_1.sleep()
                 rospy.loginfo(f"{Fore.CYAN}Trying again in... 3{Style.RESET_ALL}")
                 rate_1.sleep()
                 rospy.loginfo(f"{Fore.CYAN}Trying again in... 2{Style.RESET_ALL}")
                 rate_1.sleep()
                 rospy.loginfo(f"{Fore.CYAN}Trying again in... 1{Style.RESET_ALL}")
+                rate_1.sleep()
                 continue
 
     def send_data(self, data: str):
@@ -106,9 +109,28 @@ def cb_from_controller(msg: SixJoints):
 
 def service_server(request):
     if request.req != 1.0:
-        rospy.logerr("Who dafuq sent this request!!??")
+        rospy.logerr("Who dafuq sent this request!!!???")
+    if rospy.Time().to_nsec() - LAST_UPDATED_ns > int(2e8): # 200 millis
+        rospy.Rate(10).sleep()
     # rospy.loginfo("got request...........")
     res = JointSrvResponse()
+    for i, dt in enumerate(JOINT_SENSOR_POSITIONS):
+        if (dt == FLAG_ENCODER or dt == FLAG_MAGNET + mag_MH or dt == FLAG_MAGNET + mag_ML):
+            arm_notif_pub.publish(f"{i}:{dt}")
+            dt = 0 # for controller
+        setattr(res, f"joint{i+1}", dt) # e.g. res.joint1 = float_data[0]
+    # rospy.loginfo(f"float_data:{JOINT_SENSOR_POSITIONS}")
+    return res
+
+#This callback is for manual command,
+#  only way to control gripper and optional way to override other joints
+def cb_arm_cmd(msg: String):
+    # rospy.loginfo(f"Got gripper or roll command:{msg.data}")
+    serCom.send_data(msg.data)
+        
+
+def read_from_arduino_and_store(event):
+    global JOINT_SENSOR_POSITIONS, LAST_UPDATED_ns
     data = serCom.receive_data()
     # rospy.loginfo(f"{Fore.CYAN}in_service_server:data from serial:{data}{Style.RESET_ALL}")
     data = data.rstrip('\n')
@@ -119,22 +141,15 @@ def service_server(request):
         float_data = [float(s) for s in data.split("_")]
     except Exception as e:
         rospy.logwarn(f"Got malformed data, error:{e}")
-        rospy.loginfo(f"{Fore.CYAN}Requesting again...{Style.RESET_ALL}")
-        return service_server(request=request)
-    for i, dt in enumerate(float_data):
-        if (dt == FLAG_ENCODER or dt == FLAG_MAGNET + mag_MH or dt == FLAG_MAGNET + mag_ML):
-            arm_notif_pub.publish(f"{i}:{dt}")
-            dt = 0 # for controller
-        setattr(res, f"joint{i+1}", dt) # e.g. res.joint1 = float_data[0]
-    rospy.loginfo(f"float_data:{float_data}")
-    return res
-
-#This callback is for manual command, only way to control gripper and optional way to override other joints
-def cb_arm_cmd(msg: String):
-    # rospy.loginfo(f"Got gripper or roll command:{msg.data}")
-    serCom.send_data(msg.data)
-        
-
+        return # ignore
+    else:
+        rospy.loginfo(f"{Fore.GREEN}{float_data}{Style.RESET_ALL}")
+        JOINT_SENSOR_POSITIONS = float_data[:-1] # without the last one
+        PICO_CORE_TEMPERATURE = float_data[-1]
+        LAST_UPDATED_ns = rospy.Time().to_nsec()
+        notif_msg = String()
+        notif_msg.data = f"core_temp:{PICO_CORE_TEMPERATURE}"
+        arm_notif_pub.publish(notif_msg)
 
 def main():
     try:
@@ -146,10 +161,13 @@ def main():
         PORT = rospy.get_param(param_name="port", default=PORT)
         serCom.setup_serial()
         
-        rospy.Subscriber('controller_to_hw_agent', SixJoints, cb_from_controller, queue_size=10)
+        rospy.Subscriber('controller_to_hw_agent', SixJoints, cb_from_controller, queue_size=1)
         rospy.Service('hw_agent_to_controller', JointSrv, service_server)
-        rospy.Subscriber('arm_cmd_to_hw_agent', String, cb_arm_cmd, queue_size=10)
-        arm_notif_pub = rospy.Publisher('arm_status_notify', String, queue_size=10)
+        rospy.Subscriber('arm_cmd_to_hw_agent', String, cb_arm_cmd, queue_size=1)
+        # This publisher is for interpreting different constants like
+        # MAG_H and FLAG ENCODER and publishing fot the rest of the rosnodes
+        arm_notif_pub = rospy.Publisher('arm_status_notify', String, queue_size=1)
+        keep_reading_timer = rospy.Timer(rospy.Duration(0.1), read_from_arduino_and_store)
         
         rospy.spin()
     except serial.SerialException as e:

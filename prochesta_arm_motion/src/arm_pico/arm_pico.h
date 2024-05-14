@@ -51,6 +51,16 @@
 #define ROLL_CW 700
 #define ROLL_CCW 800
 
+// MAX 2400 us MIN 550 us
+#define SERVO_MAX_MICROS 2400
+#define SERVO_MIN_MICROS 550
+#define SERVO_MIDDLE (SERVO_MAX_MICROS + SERVO_MIN_MICROS) / 2 //servo angle 135 degree
+#define PITCH_SERVO_LOW_DEGREE 90
+#define PITCH_SERVO_HIGH_DEGREE 180
+#define PITCH_SERVO_LOW 1167 // servo angle (135 - 45) = 90 degree
+#define PITCH_SERVO_HIGH 1783 // servo angle (135 + 45) = 180 degree
+
+#define ROLL_MAX_PWM 127 // this motor is very high speed even after gear reduction
 
 #define ANGLE_RAW 1
 #define ANGLE_DEG 2
@@ -91,6 +101,7 @@ extern double ros_cmd_positions[8];         // [base, shoulder, elbow. yaw, pitc
 extern double positions_from_sensor[6];     // [base, shoulder, elbow. yaw, pitch. roll]
 extern double prev_enc_angles[3];
 extern double new_angle;
+bool angle_values_requested = true;
 
 uint8_t encoder_state;
 double encoder_steps;
@@ -133,7 +144,7 @@ Servo servoPitch;
 // necessary functions
 void set_all_pid_manual();
 void set_all_pid_automatic();
-void process_manual_commands(char c);
+void process_manual_commands(char * cmd);
 
 void set_pin_modes();
 int check_I2C_soft(int address);  // checks if sensor is connected properly over I2C

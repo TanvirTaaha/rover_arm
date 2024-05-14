@@ -28,11 +28,11 @@ PID rollPID = PID(&positions_from_sensor[5], &roll_pid_out, &ros_cmd_positions[5
 
 void move_base(int speed) {
   if (speed < 0) {                    // backward
-    analogWrite(shoulder_pin_a, 0);
-    analogWrite(shoulder_pin_b, -speed);
+    analogWrite(base_pin_a, 0);
+    analogWrite(base_pin_b, -speed);
   } else {                            // forward
-    analogWrite(shoulder_pin_a, speed);
-    analogWrite(shoulder_pin_b, 0);
+    analogWrite(base_pin_a, speed);
+    analogWrite(base_pin_b, 0);
   }
 }
 
@@ -127,16 +127,12 @@ void move_roll(int speed) {
 }
 
 void move_gripper(int command) {
-  // Serial.print("gripper stby  ");
-
   if (command == GRIP_CLOSE) {
     digitalWrite(gripper_pin_a, HIGH);
     digitalWrite(gripper_pin_b, LOW);
-    // delay(50);
   } else if (command == GRIP_OPEN) {
     digitalWrite(gripper_pin_a, LOW);
     digitalWrite(gripper_pin_b, HIGH);
-    // delay(50);
   } else {
     digitalWrite(gripper_pin_a, LOW);
     digitalWrite(gripper_pin_b, LOW);
@@ -154,19 +150,14 @@ void move_press(int command) {
 }
 
 void all_stop(void) {
-  // stop everything and deactivate all flags
-
-  analogWrite(base_pin_a, 0);
-  analogWrite(base_pin_b, 0);
+  digitalWrite(base_pin_a, LOW);
+  digitalWrite(base_pin_b, LOW);
 
   digitalWrite(shoulder_pin_a, LOW);
   digitalWrite(shoulder_pin_b, LOW);
 
-  analogWrite(elbow_pin_a, 0);
-  analogWrite(elbow_pin_b, 0);
-
-  digitalWrite(pitch_pin, LOW);
-  digitalWrite(yaw_pin, LOW);
+  digitalWrite(elbow_pin_a, LOW);
+  digitalWrite(elbow_pin_b, LOW);
 
   digitalWrite(roll_pin_a, LOW);
   digitalWrite(roll_pin_b, LOW);
