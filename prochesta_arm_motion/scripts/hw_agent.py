@@ -7,7 +7,7 @@ from prochesta_arm_motion.msg import SixJoints
 from prochesta_arm_motion.srv import JointSrv, JointSrvResponse
 
 # Settings for serial communication
-PORT = "/dev/ttyACM0"  # Replace with your actual port name
+PORT = "/dev/ttyACM1"  # Replace with your actual port name
 BAUDRATE = 115200  # Adjust as needed
 MSG_LEN = 45 # assuming 000.00_000.00_000.00_000.00_000.00_000.00\r\n # Although '\r' is 1 character not 2
 

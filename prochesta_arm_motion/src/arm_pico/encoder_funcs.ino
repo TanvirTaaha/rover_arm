@@ -214,7 +214,7 @@ void encoder_init() {
   attachInterrupt(digitalPinToInterrupt(ROTB), isr_encoder, RISING);
   encoder_state = (digitalRead(ROTA) << 1) | digitalRead(ROTB);
   encoder_steps = 0;
-  interrupts();
+  interrupts(); //Arduino core function to enable interrupts
 }
 
 // ######################################### Filtering #############################################
@@ -238,4 +238,32 @@ double getMovingAverage(double newValue) {
 
   // Calculate and return the average
   return total / numReadings;
+}
+
+// ############################### Angle Measurement Utility Functions ###################################
+
+double get_angle_in(uint16_t rawAngle, uint8_t angle_unit) {
+  if (angle_unit == ANGLE_DEG) {
+    return rawAngle * (360.0 / 4096.0);  // total 4096 steps in one rev
+  } else if (angle_unit == ANGLE_RAD) {
+    return rawAngle * (TWO_PI / 4096.0);  // total 4096 steps in one rev
+  } else {
+    return rawAngle;
+  }
+}
+
+double roll_deg_to_steps(double deg) {
+  return 1.9444444 * deg;  // 700/360
+}
+
+double roll_steps_to_deg(double steps) {
+  return 0.5142857 * steps;  // 360/700
+}
+
+// For some reason this works, idk how !!!
+// https://stackoverflow.com/a/50860805/8928251
+double continuous_rotation_angle(int old_reading, int new_reading) {
+  /* angle readings are in [0..360] range */
+  /* compute the difference modulo 360 and shift it in range [-180..179] */
+  return (360 + 180 + new_reading - old_reading) % 360 - 180;
 }

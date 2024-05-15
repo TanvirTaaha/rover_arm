@@ -1,6 +1,8 @@
+import os
 import threading
 import rospy
 from std_msgs.msg import String
+from sensor_msgs.msg import Joy
 
 from colorama import Fore, Style
 from pyjoystick.sdl2 import Key, Joystick, run_event_loop, stop_event_wait
@@ -11,11 +13,11 @@ Active button   L1 or R1 button (have to be pressed all the time to work)
 
 Right joystick  up = shoulder down (looks like  forward)
                 down = shoulder up (looks like  backward)
-                left = base ccw
-                right = base cw
 
 Left joystick   up = elbow up (looks like forward)
                 down = elbow down (looks like backward)
+                left = base ccw
+                right = base cw
 
 hat switches    up = pitch up
      (d-pad)    down = pitch down
@@ -26,6 +28,15 @@ Gripper open    1
 Gripper close   3
 Press           2
 """
+AXES = {"base": 0, "shoulder": 3, "elbow": 2, "pitch": 5, "roll": 4}
+
+BUTTONS = {"gripper_open": 0, "gripper_close": 2, "press": 1}
+
+GRIP_CLOSE = 1
+GRIP_OPEN = 2
+
+PRESS_ON = 1
+PRESS_OFF = 2
 
 
 def map_values(x, in_min, in_max, out_min, out_max):
@@ -40,7 +51,7 @@ class PublishThread(threading.Thread):
     def __init__(self):
         super(PublishThread, self).__init__()
         self.publisher = rospy.Publisher("arm_cmd_to_hw_agent", String, queue_size=1)
-        self.key = ""
+        self.text = ""
         self.condition = threading.Condition()
         self.done = False
         self.start()
@@ -63,9 +74,9 @@ class PublishThread(threading.Thread):
             print(f"{Fore.GREEN}Subscriber found{Style.RESET_ALL}")
             print(joystick_binding_msg)
 
-    def update(self, key):
+    def update(self, text):
         self.condition.acquire()
-        self.key = key
+        self.text = text
         # Notify publish thread that we have a new message.
         self.condition.notify()
         self.condition.release()
@@ -84,7 +95,7 @@ class PublishThread(threading.Thread):
             self.condition.wait()
 
             # Copy state into message.
-            msg.data = f"m{self.key}"
+            msg.data = f"m{self.text}"
 
             self.condition.release()
 
@@ -108,12 +119,14 @@ class ArmJoystick(object):
     ACTIVE_SCALE = 0.5
     TURBO_SCALE = 1.0
     IS_ALIVE = True
-    LAST_SPOKEN = 0
 
     def __init__(self) -> None:
         rospy.init_node("arm_forward_kinematics")
-        self.bg_thread = threading.Thread(target=self.run_event)
-        self.bg_thread.start()
+        self.joy_node_sub = rospy.Subscriber(
+            "joy", Joy, self.joy_callback, queue_size=1
+        )
+        self.pyjoystick_thread = threading.Thread(target=self.run_event)
+        self.pyjoystick_thread.start()
 
     def run_event(self):
         run_event_loop(
@@ -127,7 +140,7 @@ class ArmJoystick(object):
         return self.IS_ALIVE
 
     def add_callback(self, joy: Joystick):
-        print("Added", joy.get_id())
+        print("Added, id:", joy.get_id())
         if joy.get_name().strip() == self.JOYSTICK_MODEL:
             self.ARM_JOYSTICK_ADDED = True
         print(f"ARM_JOYSTICK_ADDED:{self.ARM_JOYSTICK_ADDED}")
@@ -143,11 +156,6 @@ class ArmJoystick(object):
             self.ARM_JOYSTICK_ADDED = True
         else:
             return
-        if not self.ARM_JOYSTICK_ADDED:
-            return
-        # print(f"got key:'{key}', value:'{key.value}'")
-        # print(f"got keyname:'{key.keyname}', number:'{key.number}'")
-        # print(f"is it true {key == 'Button 7'}")
         if key == "Button 4":
             self.L1_PRESSED = key.value != 0
             self.ARM_ACTIVE = self.L1_PRESSED or self.R1_PRESSED
@@ -157,24 +165,61 @@ class ArmJoystick(object):
             self.ARM_ACTIVE = self.L1_PRESSED or self.R1_PRESSED
             return
 
-        if self.ARM_ACTIVE:
-            self.handle_when_active(key)
+    def key_received_check(self):
+        if not self.ARM_JOYSTICK_ADDED:
+            return
 
-    def handle_when_active(self, key: Key):
+        if self.ARM_ACTIVE:
+            self.handle_when_active()
+
+    # def handle_when_active(self):
+    #     print("Handle when active called")
+
+    def handle_when_active(self):
         # print(f"{Fore.GREEN}handling active:{key}{Style.RESET_ALL}", end="\r")
-        if str(key).find("Axis 0") > -1:
-            msg_text = "b"
-            msg_text += str(
-                map_values(
-                    float(key.value),
-                    -1.0,
-                    1.0,
-                    -255 * self.ACTIVE_SCALE,
-                    255 * self.ACTIVE_SCALE,
-                )
-            )
-            print(f"joykey_value:{key.value}, msg:{msg_text}")
-            self.pub_thread.update(msg_text)
+        if not self.joy_msg:
+            return
+
+        msg_text = "_"
+
+        # Base
+        msg_text += f"{map_values(self.joy_msg.axes[AXES['base']], -1.0, 1.0, -255 * self.ACTIVE_SCALE, 255 * self.ACTIVE_SCALE,)}_"
+
+        # Shoulder
+        msg_text += f"{map_values(self.joy_msg.axes[AXES['shoulder']], -1.0, 1.0, -255 * self.ACTIVE_SCALE, 255 * self.ACTIVE_SCALE)}_"
+
+        # Elbow
+        msg_text += f"{map_values(self.joy_msg.axes[AXES['elbow']], -1.0, 1.0, -255 * self.ACTIVE_SCALE, 255 * self.ACTIVE_SCALE)}_"
+
+        # Yaw
+        msg_text += "0_"  # Dummy
+
+        # Pitch
+        msg_text += f"{map_values(self.joy_msg.axes[AXES['pitch']], -1.0, 1.0, -255 * self.ACTIVE_SCALE, 255 * self.ACTIVE_SCALE)}_"
+
+        # Roll
+        msg_text += f"{map_values(self.joy_msg.axes[AXES['roll']], -1.0, 1.0, -255 * self.ACTIVE_SCALE, 255 * self.ACTIVE_SCALE)}_"
+
+        # Gripper
+        grip_command = "0_"
+        if (
+            self.joy_msg.buttons[BUTTONS["gripper_open"]] != 0
+            and self.joy_msg.buttons[BUTTONS["gripper_close"]] == 0
+        ):
+            grip_command = f"{GRIP_OPEN}_"
+        if (
+            self.joy_msg.buttons[BUTTONS["gripper_close"]] != 0
+            and self.joy_msg.buttons[BUTTONS["gripper_open"]] == 0
+        ):
+            grip_command = f"{GRIP_CLOSE}_"
+        msg_text += grip_command
+
+        # Press
+        msg_text += (
+            f"{PRESS_OFF if self.joy_msg.buttons[BUTTONS['press']] == 0 else PRESS_ON}_"
+        )
+
+        self.pub_thread.update(msg_text)
         pass
 
     def run_joy(self):
@@ -188,29 +233,51 @@ class ArmJoystick(object):
             finally:
                 self.IS_ALIVE = True
             if (not self.ARM_ACTIVE) or (
-                rospy.Time().to_nsec() - self.pub_thread.LAST_SPOKEN > int(1e9)
+                rospy.Time().to_nsec() - self.pub_thread.LAST_SPOKEN > int(5e9)
             ):
                 self.pub_thread.update("0")
                 rate.sleep()
-
+                continue
+            if self.joy_msg:
+                self.key_received_check()
+                self.joy_msg = None
         self.stop()
 
     def stop(self):
         self.IS_ALIVE = False
-        rospy.loginfo("stop called")
+        print("stop called")
         stop_event_wait()
-        rospy.loginfo(f"event stopped")
+        print(f"event stopped")
         self.pub_thread.stop()
-        rospy.loginfo(f"pub thread stopped")
-        self.bg_thread.join()
-        rospy.loginfo(f"background thread stopped")
+        print(f"pub thread stopped")
+        self.pyjoystick_thread.join()
+        print(f"background thread stopped")
+
+    def joy_callback(self, msg: Joy):
+        self.joy_msg = msg
+        # print(f"axes:{msg.axes}")
+        # print(f"buttons:{msg.buttons}")
+        # print(f"msg:{msg}")
+        pass
+
+
+# def roslaunch_joynode():
+#     import subprocess
+
+#     command = ["rosrun", "joy", "joy_node", ""]
+
+
+def get_path():
+    os.system("ls /dev/input/by-id | grep Microntek_USB_Joystick-joystick")
 
 
 if __name__ == "__main__":
     a = ArmJoystick()
     try:
         a.run_joy()
+        print(f"{Fore.RED}hello{Style.RESET_ALL}")
         rospy.spin()
     finally:
+        print("calling stop")
         a.stop()
         print("Stopped")

@@ -14,8 +14,13 @@ void send_data_to_serial(double *state_positions) {
   for (int i = 1; i < 6; i++) {
     s += String("_") + state_positions[i];
   }
-  for (int i = 0, j = s.length(); i < (MSG_LEN - 1); i++) {  // MSG_LEN - 1 because there is a trailing newline char
-    if (i < j) {                                             // copy the entire string s
+  // Add the temperature
+  char temprtr_buff[5];
+  sprintf(temprtr_buff, "%2.1f", analogReadTemp());
+  s += String("_") + (temprtr_buff);
+  
+  for (int i = 0; i < (MSG_LEN - 1); i++) {  // MSG_LEN - 1 because there is a trailing newline char
+    if (i < s.length()) {                                             // copy the entire string s
       sending_data_buffer[i] = s.c_str()[i];
     } else {  // fillup the rest with '_'
       sending_data_buffer[i] = '_';
@@ -27,11 +32,15 @@ void send_data_to_serial(double *state_positions) {
 }
 
 void read_data_from_serial() {
-  bytes_read = Serial.readBytes(receiving_data_buffer, MSG_LEN);
-  // Serial.print("receiving_data:");
-  // Serial.println(receiving_data_buffer);
+  bytes_read = Serial.readBytesUntil('\n', receiving_data_buffer, MSG_LEN);
+  int i = bytes_read;
+  while (i < MSG_LEN) {
+    receiving_data_buffer[i++] = '\0';
+  }
+  // Serial.printf("bytes_read:%d. bytes:'%s'\n", bytes_read, receiving_data_buffer);
   if (bytes_read > 0) {
     if (receiving_data_buffer[0] == 'a') {
+      last_heard = millis();
       set_all_pid_automatic();
       for (int i = 1, j = 0, last_i = 0; i < bytes_read && j < 6; i++) {
         // '\n' '\r' for reading 6 values anyhow otherwise if data is broken while sending you will loose the serialization
@@ -51,6 +60,7 @@ void read_data_from_serial() {
     } else if (receiving_data_buffer[0] == 'p') {  // press
       sscanf(receiving_data_buffer + 1, "%lf", &ros_cmd_positions[7]);
     } else if (receiving_data_buffer[0] == 'm') {  // manual
+      last_heard = millis();
       set_all_pid_manual();
       // Serial.println("read_data_from_serial");
       process_manual_commands(receiving_data_buffer + 1);

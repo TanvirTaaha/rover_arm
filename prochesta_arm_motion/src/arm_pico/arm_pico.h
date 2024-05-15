@@ -77,7 +77,7 @@
 #define ROTB 15
 #define ROLL_STEPS_PER_REV 700 // datasheet
 
-#define MSG_LEN 45
+#define MSG_LEN 46
 
 #define SAMPLE_TIME_PID 100  // millis, SampleTime for PID controller
 
@@ -98,6 +98,7 @@ extern char sending_data_buffer[MSG_LEN];
 extern char receiving_data_buffer[MSG_LEN];
 extern int bytes_read;
 extern double ros_cmd_positions[8];         // [base, shoulder, elbow. yaw, pitch. roll, gripper, press]
+extern int manual_cmd_speeds[8];         // [base, shoulder, elbow. yaw, pitch. roll, gripper, press]
 extern double positions_from_sensor[6];     // [base, shoulder, elbow. yaw, pitch. roll]
 extern double prev_enc_angles[3];
 extern double new_angle;
@@ -140,6 +141,10 @@ extern bool roll_prev_manual;
 
 Servo servoYaw;
 Servo servoPitch;
+
+// silence protection
+extern int last_heard;
+
 
 // necessary functions
 void set_all_pid_manual();
@@ -189,5 +194,10 @@ void init_angles();
 double continuous_rotation_angle(int old_reading, int new_reading);
 double filter_angle(double newAngle, double previousFilteredAngle);
 double getMovingAverage(double newValue);
+
+void n_blink_LED(uint8_t n_times);
+void n_blink_LED(uint8_t n_times, uint16_t time_delay);
+template<typename T>
+inline T clamp(T val, T lo, T hi);
 #endif
 #pragma once

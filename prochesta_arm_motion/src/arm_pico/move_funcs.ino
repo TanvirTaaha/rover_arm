@@ -27,33 +27,18 @@ PID rollPID = PID(&positions_from_sensor[5], &roll_pid_out, &ros_cmd_positions[5
 
 
 void move_base(int speed) {
-  if (speed < 0) {                    // backward
-    analogWrite(base_pin_a, 0);
-    analogWrite(base_pin_b, -speed);
-  } else {                            // forward
-    analogWrite(base_pin_a, speed);
-    analogWrite(base_pin_b, 0);
-  }
+  analogWrite(base_pin_a, abs(max(0, speed)));
+  analogWrite(base_pin_b, abs(min(0, speed)));
 }
 
 void move_shoulder(int speed) {
-  if (speed < 0) {                    // backward
-    analogWrite(shoulder_pin_a, 0);
-    analogWrite(shoulder_pin_b, -speed);
-  } else {                            // forward
-    analogWrite(shoulder_pin_a, speed);
-    analogWrite(shoulder_pin_b, 0);
-  }
+  analogWrite(shoulder_pin_a, abs(max(0, speed)));
+  analogWrite(shoulder_pin_b, abs(min(0, speed)));
 }
 
 void move_elbow(int speed) {
-  if (speed < 0) {                    // backward
-    analogWrite(elbow_pin_a, 0);
-    analogWrite(elbow_pin_b, -speed);
-  } else {                            // forward
-    analogWrite(elbow_pin_a, speed);
-    analogWrite(elbow_pin_b, 0);
-  }
+  analogWrite(elbow_pin_a, abs(max(0, speed)));
+  analogWrite(elbow_pin_b, abs(min(0, speed)));
 }
 
 void move_pitch(int current, int target) {
@@ -117,13 +102,8 @@ void move_yaw(int current, int target) {
 }
 
 void move_roll(int speed) {
-  if (speed < 0) {                    // backward
-    analogWrite(roll_pin_a, 0);
-    analogWrite(roll_pin_b, -speed);
-  } else {                            // forward
-    analogWrite(roll_pin_a, speed);
-    analogWrite(roll_pin_b, 0);
-  }
+  analogWrite(roll_pin_a, abs(max(0, speed)));
+  analogWrite(roll_pin_b, abs(min(0, speed)));
 }
 
 void move_gripper(int command) {
@@ -167,3 +147,11 @@ void all_stop(void) {
 
   digitalWrite(press_pin, LOW);
 }
+
+// ############################### Utility Functions ###################################
+// from: https://stackoverflow.com/a/46963317/8928251
+template<typename T>
+inline T clamp(T val, T lo, T hi) {
+  return max(lo, min(hi, val));
+}
+
