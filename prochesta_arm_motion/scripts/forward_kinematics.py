@@ -28,7 +28,7 @@ Gripper open    1
 Gripper close   3
 Press           2
 """
-AXES = {"base": 0, "shoulder": 3, "elbow": 2, "pitch": 5, "roll": 4}
+AXES = {"base": 0, "shoulder": 3, "elbow": 1, "pitch": 5, "roll": 4}
 
 BUTTONS = {"gripper_open": 0, "gripper_close": 2, "press": 1}
 

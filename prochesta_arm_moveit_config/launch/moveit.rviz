@@ -111,11 +111,6 @@ Visualization Manager:
             Show Axes: false
             Show Trail: false
             Value: true
-          Yaw:
-            Alpha: 1
-            Show Axes: false
-            Show Trail: false
-            Value: true
           base_bar:
             Alpha: 1
             Show Axes: false
@@ -216,11 +211,6 @@ Visualization Manager:
             Show Axes: false
             Show Trail: false
             Value: true
-          Yaw:
-            Alpha: 1
-            Show Axes: false
-            Show Trail: false
-            Value: true
           base_bar:
             Alpha: 1
             Show Axes: false
@@ -274,7 +264,6 @@ Visualization Manager:
       Near Clip Distance: 0.009999999776482582
       Pitch: 0.7299997806549072
       Target Frame: base_plane
-      Yaw: 0.9317678809165955
     Saved: ~
 Window Geometry:
   Displays:

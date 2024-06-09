@@ -18,7 +18,7 @@ joint_limits:
     max_velocity: 50
     has_acceleration_limits: false
     max_acceleration: 0
-  Elbow__Yaw:
+  Elbow__Pitch:
     has_velocity_limits: true
     max_velocity: 50
     has_acceleration_limits: false
@@ -43,8 +43,4 @@ joint_limits:
     max_velocity: 50
     has_acceleration_limits: false
     max_acceleration: 0
-  Yaw__Pitch:
-    has_velocity_limits: true
-    max_velocity: 50
-    has_acceleration_limits: false
-    max_acceleration: 0
+  

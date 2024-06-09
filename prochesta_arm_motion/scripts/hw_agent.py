@@ -7,7 +7,7 @@ from prochesta_arm_motion.msg import SixJoints
 from prochesta_arm_motion.srv import JointSrv, JointSrvResponse
 
 # Settings for serial communication
-PORT = "/dev/ttyACM1"  # Replace with your actual port name
+PORT = "/dev/ttyACM0"  # Replace with your actual port name
 BAUDRATE = 115200  # Adjust as needed
 MSG_LEN = 45 # assuming 000.00_000.00_000.00_000.00_000.00_000.00\r\n # Although '\r' is 1 character not 2
 
@@ -143,7 +143,7 @@ def read_from_arduino_and_store(event):
         rospy.logwarn(f"Got malformed data, error:{e}")
         return # ignore
     else:
-        rospy.loginfo(f"{Fore.GREEN}{float_data}{Style.RESET_ALL}")
+        # rospy.loginfo(f"{Fore.GREEN}{float_data}{Style.RESET_ALL}")
         JOINT_SENSOR_POSITIONS = float_data[:-1] # without the last one
         PICO_CORE_TEMPERATURE = float_data[-1]
         LAST_UPDATED_ns = rospy.Time().to_nsec()

@@ -3,7 +3,7 @@
   <arg name="paused" default="false"/>
   <arg name="gazebo_gui" default="true"/>
   <arg name="initial_joint_positions" doc="Initial joint configuration of the robot"
-       default=" -J ArmBase__BaseShaft 0 -J BaseShaft__Shoulder 0 -J Elbow__Yaw 0 -J Pitch__Roll 0 -J Shoulder__Elbow 0 -J Yaw__Pitch 0"/>
+       default=" -J ArmBase__BaseShaft 0 -J BaseShaft__Shoulder 0 -J Elbow__Pitch 0 -J Pitch__Roll 0 -J Shoulder__Elbow 0 "/>
 
   <!-- startup simulated world -->
   <include file="$(find gazebo_ros)/launch/empty_world.launch">

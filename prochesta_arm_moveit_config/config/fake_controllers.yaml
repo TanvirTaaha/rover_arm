@@ -5,8 +5,7 @@ controller_list:
       - ArmBase__BaseShaft
       - BaseShaft__Shoulder
       - Shoulder__Elbow
-      - Elbow__Yaw
-      - Yaw__Pitch
+      - Elbow__Pitch
       - Pitch__Roll
   - name: fake_gripper_controller
     type: $(arg fake_execution_type)

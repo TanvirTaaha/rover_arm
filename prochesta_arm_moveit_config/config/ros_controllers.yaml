@@ -4,8 +4,7 @@ arm_controller:
     - ArmBase__BaseShaft
     - BaseShaft__Shoulder
     - Shoulder__Elbow
-    - Elbow__Yaw
-    - Yaw__Pitch
+    - Elbow__Pitch
     - Pitch__Roll
   gains:
     ArmBase__BaseShaft:
@@ -23,12 +22,7 @@ arm_controller:
       d: 1
       i: 1
       i_clamp: 1
-    Elbow__Yaw:
-      p: 100
-      d: 1
-      i: 1
-      i_clamp: 1
-    Yaw__Pitch:
+    Elbow__Pitch:
       p: 100
       d: 1
       i: 1
@@ -67,8 +61,7 @@ joint_group_position_controller:
     - ArmBase__BaseShaft
     - BaseShaft__Shoulder
     - Shoulder__Elbow
-    - Elbow__Yaw
-    - Yaw__Pitch
+    - Elbow__Pitch
     - Pitch__Roll
   gains:
     ArmBase__BaseShaft:
@@ -86,12 +79,7 @@ joint_group_position_controller:
       d: 1
       i: 1
       i_clamp: 1
-    Elbow__Yaw:
-      p: 100
-      d: 1
-      i: 1
-      i_clamp: 1
-    Yaw__Pitch:
+    Elbow__Pitch:
       p: 100
       d: 1
       i: 1
