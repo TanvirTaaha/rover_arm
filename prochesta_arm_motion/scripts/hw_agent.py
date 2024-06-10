@@ -3,6 +3,7 @@ from colorama import Fore, Style
 
 import rospy
 from std_msgs.msg import String
+from std_msgs.msg import Float64MultiArray
 from prochesta_arm_motion.msg import SixJoints
 from prochesta_arm_motion.srv import JointSrv, JointSrvResponse
 
@@ -110,13 +111,15 @@ def cb_from_controller(msg: SixJoints):
 def service_server(request):
     if request.req != 1.0:
         rospy.logerr("Who dafuq sent this request!!!???")
+    # This means the message is older than 200millis which is twice the microcontrollers
+    # loop delay so callback should wait for another msg to 
     if rospy.Time().to_nsec() - LAST_UPDATED_ns > int(2e8): # 200 millis
         rospy.Rate(10).sleep()
     # rospy.loginfo("got request...........")
     res = JointSrvResponse()
     for i, dt in enumerate(JOINT_SENSOR_POSITIONS):
         if (dt == FLAG_ENCODER or dt == FLAG_MAGNET + mag_MH or dt == FLAG_MAGNET + mag_ML):
-            arm_notif_pub.publish(f"{i}:{dt}")
+            # arm_notif_pub.publish(f"{i}:{dt}")
             dt = 0 # for controller
         setattr(res, f"joint{i+1}", dt) # e.g. res.joint1 = float_data[0]
     # rospy.loginfo(f"float_data:{JOINT_SENSOR_POSITIONS}")
@@ -141,14 +144,17 @@ def read_from_arduino_and_store(event):
         float_data = [float(s) for s in data.split("_")]
     except Exception as e:
         rospy.logwarn(f"Got malformed data, error:{e}")
-        return # ignore
-    else:
+        if data.find("Emergency Stopped") > -1:
+            # Emergency stop
+            pass
+        return # ignore faulty message
+    else: # Message is well structured
         # rospy.loginfo(f"{Fore.GREEN}{float_data}{Style.RESET_ALL}")
         JOINT_SENSOR_POSITIONS = float_data[:-1] # without the last one
         PICO_CORE_TEMPERATURE = float_data[-1]
         LAST_UPDATED_ns = rospy.Time().to_nsec()
-        notif_msg = String()
-        notif_msg.data = f"core_temp:{PICO_CORE_TEMPERATURE}"
+        notif_msg = Float64MultiArray()
+        notif_msg.data = float_data
         arm_notif_pub.publish(notif_msg)
 
 def main():
@@ -166,7 +172,7 @@ def main():
         rospy.Subscriber('arm_cmd_to_hw_agent', String, cb_arm_cmd, queue_size=1)
         # This publisher is for interpreting different constants like
         # MAG_H and FLAG ENCODER and publishing fot the rest of the rosnodes
-        arm_notif_pub = rospy.Publisher('arm_status_notify', String, queue_size=1)
+        arm_notif_pub = rospy.Publisher('arm_status_notify', Float64MultiArray, queue_size=1)
         keep_reading_timer = rospy.Timer(rospy.Duration(0.1), read_from_arduino_and_store)
         
         rospy.spin()
