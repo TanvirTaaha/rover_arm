@@ -1,4 +1,3 @@
-import subprocess
 import threading
 import rospy
 from std_msgs.msg import String
@@ -144,7 +143,7 @@ class ArmJoystick(object):
     def add_callback(self, joy: Joystick):
         print("Added, id:", joy.get_id())
         if joy.get_name().strip() == self.JOYSTICK_MODEL:
-            self.set_joystick_added()
+            self.ARM_JOYSTICK_ADDED = True
         print(f"ARM_JOYSTICK_ADDED:{self.ARM_JOYSTICK_ADDED}")
 
     def remove_callback(self, joy: Joystick):
@@ -155,7 +154,7 @@ class ArmJoystick(object):
 
     def key_received(self, key: Key):
         if key.joystick.get_name().strip() == self.JOYSTICK_MODEL:
-            self.set_joystick_added()
+            self.ARM_JOYSTICK_ADDED = True
         else:
             return
         if key == "Button 4":
@@ -263,15 +262,6 @@ class ArmJoystick(object):
         # print(f"buttons:{msg.buttons}")
         # print(f"msg:{msg}")
         pass
-    def set_joystick_added(self):
-        self.ARM_JOYSTICK_ADDED = True
-        # result = subprocess.run()
-
-
-# def roslaunch_joynode():
-#     import subprocess
-
-#     command = ["rosrun", "joy", "joy_node", ""]
 
 
 
