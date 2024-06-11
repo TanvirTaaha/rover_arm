@@ -1,4 +1,4 @@
-import os
+import subprocess
 import threading
 import rospy
 from std_msgs.msg import String
@@ -116,14 +116,16 @@ class ArmJoystick(object):
     ARM_ACTIVE = False
     L1_PRESSED = False
     R1_PRESSED = False
-    ACTIVE_SCALE = 0.5
+    scaling_factor = 0.5
     TURBO_SCALE = 1.0
+    NORMAL_SCALE = 0.5
     IS_ALIVE = True
 
     def __init__(self) -> None:
         rospy.init_node("arm_forward_kinematics")
+        self.joy_msg = None
         self.joy_node_sub = rospy.Subscriber(
-            "joy", Joy, self.joy_callback, queue_size=1
+            "/arm/joy", Joy, self.joy_callback, queue_size=1
         )
         self.pyjoystick_thread = threading.Thread(target=self.run_event)
         self.pyjoystick_thread.start()
@@ -142,7 +144,7 @@ class ArmJoystick(object):
     def add_callback(self, joy: Joystick):
         print("Added, id:", joy.get_id())
         if joy.get_name().strip() == self.JOYSTICK_MODEL:
-            self.ARM_JOYSTICK_ADDED = True
+            self.set_joystick_added()
         print(f"ARM_JOYSTICK_ADDED:{self.ARM_JOYSTICK_ADDED}")
 
     def remove_callback(self, joy: Joystick):
@@ -153,16 +155,18 @@ class ArmJoystick(object):
 
     def key_received(self, key: Key):
         if key.joystick.get_name().strip() == self.JOYSTICK_MODEL:
-            self.ARM_JOYSTICK_ADDED = True
+            self.set_joystick_added()
         else:
             return
         if key == "Button 4":
             self.L1_PRESSED = key.value != 0
             self.ARM_ACTIVE = self.L1_PRESSED or self.R1_PRESSED
+            self.scaling_factor = self.TURBO_SCALE if (self.L1_PRESSED and self.R1_PRESSED) else self.NORMAL_SCALE
             return
         if key == "Button 5":
             self.R1_PRESSED = key.value != 0
             self.ARM_ACTIVE = self.L1_PRESSED or self.R1_PRESSED
+            self.scaling_factor = self.TURBO_SCALE if (self.L1_PRESSED and self.R1_PRESSED) else self.NORMAL_SCALE
             return
 
     def key_received_check(self):
@@ -183,22 +187,22 @@ class ArmJoystick(object):
         msg_text = "_"
 
         # Base
-        msg_text += f"{map_values(self.joy_msg.axes[AXES['base']], -1.0, 1.0, -255 * self.ACTIVE_SCALE, 255 * self.ACTIVE_SCALE,)}_"
+        msg_text += f"{map_values(self.joy_msg.axes[AXES['base']], -1.0, 1.0, -255 * self.scaling_factor, 255 * self.scaling_factor,)}_"
 
         # Shoulder
-        msg_text += f"{map_values(self.joy_msg.axes[AXES['shoulder']], -1.0, 1.0, -255 * self.ACTIVE_SCALE, 255 * self.ACTIVE_SCALE)}_"
+        msg_text += f"{map_values(self.joy_msg.axes[AXES['shoulder']], -1.0, 1.0, -255 * self.scaling_factor, 255 * self.scaling_factor)}_"
 
         # Elbow
-        msg_text += f"{map_values(self.joy_msg.axes[AXES['elbow']], -1.0, 1.0, -255 * self.ACTIVE_SCALE, 255 * self.ACTIVE_SCALE)}_"
+        msg_text += f"{map_values(self.joy_msg.axes[AXES['elbow']], -1.0, 1.0, -255 * self.scaling_factor, 255 * self.scaling_factor)}_"
 
         # Yaw
         msg_text += "0_"  # Dummy
 
         # Pitch
-        msg_text += f"{map_values(self.joy_msg.axes[AXES['pitch']], -1.0, 1.0, -255 * self.ACTIVE_SCALE, 255 * self.ACTIVE_SCALE)}_"
+        msg_text += f"{map_values(self.joy_msg.axes[AXES['pitch']], -1.0, 1.0, -255 * self.scaling_factor, 255 * self.scaling_factor)}_"
 
         # Roll
-        msg_text += f"{map_values(self.joy_msg.axes[AXES['roll']], -1.0, 1.0, -255 * self.ACTIVE_SCALE, 255 * self.ACTIVE_SCALE)}_"
+        msg_text += f"{map_values(self.joy_msg.axes[AXES['roll']], -1.0, 1.0, -255 * self.scaling_factor, 255 * self.scaling_factor)}_"
 
         # Gripper
         grip_command = "0_"
@@ -259,6 +263,9 @@ class ArmJoystick(object):
         # print(f"buttons:{msg.buttons}")
         # print(f"msg:{msg}")
         pass
+    def set_joystick_added(self):
+        self.ARM_JOYSTICK_ADDED = True
+        # result = subprocess.run()
 
 
 # def roslaunch_joynode():
@@ -267,9 +274,6 @@ class ArmJoystick(object):
 #     command = ["rosrun", "joy", "joy_node", ""]
 
 
-def get_path():
-    os.system("ls /dev/input/by-id | grep Microntek_USB_Joystick-joystick")
-
 
 if __name__ == "__main__":
     a = ArmJoystick()
@@ -277,6 +281,8 @@ if __name__ == "__main__":
         a.run_joy()
         print(f"{Fore.RED}hello{Style.RESET_ALL}")
         rospy.spin()
+    except Exception as e:
+        print(e)
     finally:
         print("calling stop")
         a.stop()

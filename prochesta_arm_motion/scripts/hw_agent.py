@@ -51,12 +51,14 @@ class SerialCom(object):
                 return self.ser
             except serial.SerialException as e:
                 rospy.logerr(f"Serial connection failed: {e}")
-                rospy.loginfo(f"{Fore.CYAN}Trying again in... 3{Style.RESET_ALL}")
+                rospy.loginfo(f"{Fore.CYAN}Trying again{Style.RESET_ALL}")
                 rate_1.sleep()
-                rospy.loginfo(f"{Fore.CYAN}Trying again in... 2{Style.RESET_ALL}")
-                rate_1.sleep()
-                rospy.loginfo(f"{Fore.CYAN}Trying again in... 1{Style.RESET_ALL}")
-                rate_1.sleep()
+                # rospy.loginfo(f"{Fore.CYAN}Trying again in... 3{Style.RESET_ALL}")
+                # rate_1.sleep()
+                # rospy.loginfo(f"{Fore.CYAN}Trying again in... 2{Style.RESET_ALL}")
+                # rate_1.sleep()
+                # rospy.loginfo(f"{Fore.CYAN}Trying again in... 1{Style.RESET_ALL}")
+                # rate_1.sleep()
                 continue
 
     def send_data(self, data: str):

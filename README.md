@@ -1,6 +1,6 @@
 # rover_arm
 ## ROS commands and feedbacks for GUI:
-1. Feedback is published in a rostopic named `arm_status_notify`https://github.com/InterplanetarCodebase/rover_arm/blob/3106fae73c1604f450965a6227ab4cd1f2a276f7/prochesta_arm_motion/scripts/hw_agent.py#L169
+1. Feedback is published in a rostopic named `arm_status_notify`
 - type: std_msgs/Float64MultiArray
 - message will contains 6 position values and the core temperature of raspberry pi pico
   ```
