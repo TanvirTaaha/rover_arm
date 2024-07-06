@@ -79,7 +79,7 @@ class SerialCom(object):
         if len(raw_bytes) != MSG_LEN:
             rospy.logwarn(f"Got malformed data, raw_bytes:{raw_bytes}")
             self._receive_data()
-        # rospy.loginfo(f"{Fore.CYAN}raw_bytes:{raw_bytes}{Style.RESET_ALL}")
+        rospy.loginfo(f"{Fore.CYAN}raw_bytes:{raw_bytes}{Style.RESET_ALL}")
         # deco = raw_bytes.decode("utf-8")
         # rospy.loginfo(f"{Fore.CYAN}raw_bytes_decoded:{deco}{Style.RESET_ALL}")
         return raw_bytes.decode("utf-8")
@@ -137,7 +137,10 @@ def cb_arm_cmd(msg: String):
 def read_from_arduino_and_store(event):
     global JOINT_SENSOR_POSITIONS, LAST_UPDATED_ns
     data = serCom.receive_data()
-    # rospy.loginfo(f"{Fore.CYAN}in_service_server:data from serial:{data}{Style.RESET_ALL}")
+    while not data:
+        rospy.logerr(f"data is NONE:{data}")
+        data = serCom.receive_data()        
+    rospy.loginfo(f"{Fore.CYAN}in_read_from_arduino:data from serial:{data}{Style.RESET_ALL}")
     data = data.rstrip('\n')
     data = data.rstrip('\r')
     data = data.rstrip('_')
@@ -151,7 +154,7 @@ def read_from_arduino_and_store(event):
             pass
         return # ignore faulty message
     else: # Message is well structured
-        # rospy.loginfo(f"{Fore.GREEN}{float_data}{Style.RESET_ALL}")
+        rospy.loginfo(f"{Fore.GREEN}{float_data}{Style.RESET_ALL}")
         JOINT_SENSOR_POSITIONS = float_data[:-1] # without the last one
         PICO_CORE_TEMPERATURE = float_data[-1]
         LAST_UPDATED_ns = rospy.Time().to_nsec()

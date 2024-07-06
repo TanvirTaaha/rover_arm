@@ -203,6 +203,8 @@ void loop1() {
 void process_manual_commands(char* cmd) {
   if (cmd[0] == '0') {
     all_stop();
+    double demo_array[6] = {-1.0, -1.0, -1.0, -1.0, -1.0, -1.0};
+    send_data_to_serial(demo_array);
     return;
   }
   n_blink_LED(1, 10);

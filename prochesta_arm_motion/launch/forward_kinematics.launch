@@ -7,7 +7,7 @@
         <rosparam param="dev">/dev/input/by-id/usb-Microntek_USB_Joystick-joystick</rosparam>
     </node>
    
-    <node name="forward_kinematics_joystick" pkg="prochesta_arm_motion" type="forward_kinematics_joystick.py" output="screen"/>
-    <node name="hw_agent" pkg="prochesta_arm_motion" type="hw_agent.py" output="screen"/>
+    <!-- <node name="forward_kinematics_joystick" pkg="prochesta_arm_motion" type="forward_kinematics_joystick.py" output="screen"/>
+    <node name="hw_agent" pkg="prochesta_arm_motion" type="hw_agent.py" output="screen"/> -->
     
 </launch>
